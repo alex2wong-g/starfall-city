@@ -1,0 +1,13 @@
+node_modules/
+.DS_Store
+*.log
+.vite/
+.env
+.env.*
+sources/audio/
+checks/
+dist/
+release/
+preview/thumbs/
+preview/*.mp4
+preview/*.png

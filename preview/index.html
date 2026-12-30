@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="theme-color" content="#081525"/>
+<title>星夜之城 · 漫游影集</title>
+<style>
+:root { color-scheme:dark; --paper:#fff4d9; --gold:#ffda8a; --jade:#8aefda; --line:#d1b7813d; --muted:#a8bed1; --surface:#0e2136; --serif:"Songti SC","STSong","Noto Serif CJK SC",serif; }
+*{box-sizing:border-box}
+body{margin:0;color:var(--paper);background:radial-gradient(ellipse at 25% 2%,#163c56,transparent 65%),#061225;min-height:100vh;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+a,button{color:inherit;font:inherit;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button{background:none;border:none;padding:0}
+a:focus-visible,button:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
+main{width:min(1520px,94%);margin:auto;padding:clamp(18px,4vh,48px) 0 30px}
+header,.brand,nav,.foot,.switch,.links,.info,.title{display:flex;align-items:center}
+header,.foot{justify-content:space-between}
+header{margin-bottom:clamp(18px,3.5vh,36px)}
+.brand{gap:14px}
+.brand svg{width:48px;flex:none}
+h1,h2{margin:0;font:700 27px/1.24 var(--serif);letter-spacing:.15em}
+h1 small{display:block;font:500 11px/1.4 system-ui;letter-spacing:.35em;color:var(--gold);margin-top:4px}
+nav{gap:20px;font-size:14px;letter-spacing:.06em}
+.play,.movie{display:flex;align-items:center;gap:8px}
+nav .play{padding:11px 17px;background:#f3d48b18;border:1px solid #e8c680a3;border-radius:32px;color:var(--gold)}
+nav a:hover{color:var(--jade)}
+.play:after{content:"↗";font:17px system-ui}
+.movie:before{content:"▷";font:16px system-ui}
+section{display:grid;grid-template-columns:minmax(0,1fr) clamp(196px,19%,274px);gap:clamp(20px,3vw,52px);align-items:start}
+figure{margin:0;min-width:0}
+#view{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:17px;background:#020a15;box-shadow:0 12px 50px #0005,0 0 0 1px #ecd5a755;--val:50%;user-select:none}
+#view img{display:block;position:absolute;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#base{z-index:1;clip-path:inset(0 calc(100% - var(--val)) 0 0)}
+#divider{position:absolute;width:2px;background:#ffe7ad;top:0;bottom:0;left:var(--val);transform:translateX(-50%);box-shadow:0 0 9px #0008;pointer-events:none;z-index:2}
+#divider::before{content:"‹   ›";display:grid;place-items:center;white-space:pre;position:absolute;border-radius:50%;background:#081726d9;backdrop-filter:blur(10px);border:1px solid var(--gold);width:42px;height:42px;font:600 21px Georgia;color:var(--gold);top:50%;left:50%;transform:translate(-50%,-50%)}
+input{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:.001;cursor:ew-resize;z-index:3;touch-action:pan-y}
+input::-webkit-slider-thumb{-webkit-appearance:none;width:1px;height:100%}
+#view:has(input:focus-visible){outline:2px solid var(--jade);outline-offset:4px}
+#view:not(.compare) #divider,#view:not(.compare) input{display:none}
+.foot{margin-top:25px;gap:12px}
+.title{gap:15px}
+h2{font-size:23px}
+#number{font:italic 22px Georgia;color:var(--gold)}
+.switch{border-radius:22px;border:1px solid var(--line);padding:3px;background:#091726d9;flex:none}
+.switch button{padding:7px 16px;font-size:13px;color:var(--muted);border-radius:18px}
+.switch button[aria-pressed=true]{background:#1e565d;color:#a4fff0}
+.switch button:hover{color:white}
+[hidden]{display:none!important}
+.info{margin-top:13px;align-items:baseline;justify-content:space-between;line-height:1.8;gap:15px;color:var(--muted);font-size:14px}
+p{margin:0}
+.links{font-size:13px;color:var(--gold);gap:13px;flex:none}
+.links a{border-bottom:1px solid #ffe8b05c}
+aside>p{font-size:12px;letter-spacing:.14em;color:var(--gold);border-bottom:1px solid var(--line);padding:0 0 13px;display:flex;justify-content:space-between}
+#list{display:grid;gap:7px;margin-top:12px}
+.tab{border:1px solid transparent;border-radius:10px;display:flex;align-items:center;gap:12px;min-width:0;font-size:14px;letter-spacing:.06em;color:#cadbe5;text-align:left;padding:5px}
+.tab img{width:36%;border-radius:6px;aspect-ratio:16/9;object-fit:cover}
+.tab:hover{background:#f7df9311;color:white}
+.tab[aria-current=true]{color:var(--gold);border-color:#dfb66e73;background:#f3d28a0c}
+.tab small{font-size:10px;color:var(--jade);opacity:.87;margin-left:auto;margin-right:6px}
+footer{border-top:1px solid var(--line);margin-top:27px;padding-top:17px;color:var(--muted);font-size:12px;letter-spacing:.062em;line-height:1.8}
+@media(max-width:1050px){
+  main{width:94%}section{grid-template-columns:1fr;gap:22px}
+  #list{grid-template-columns:repeat(5,1fr)}.tab{flex-direction:column;gap:7px;font-size:13px;padding-bottom:9px}.tab img{width:100%}.tab small{display:none}
+}
+@media(max-width:640px){
+ main{width:93%;padding:22px 0}
+ h1{font-size:20px}h1 small{font-size:10px}.brand{gap:6px}.brand svg{width:35px}
+ nav{font-size:12px;gap:12px}nav .play{padding:7px 11px} .play:after,.movie:before{display:none}
+ .foot{margin-top:18px;gap:8px}.title{gap:8px}h2,#number{font-size:17px}.switch button{font-size:12px;padding:6px 9px}
+ #view{border-radius:10px}.info{flex-direction:column;gap:10px;font-size:13px}
+ #list{grid-template-columns:repeat(3,1fr)}.tab{font-size:12px;letter-spacing:0}
+ #divider::before{width:30px;height:30px;font-size:16px}
+}
+@media(max-width:360px){#number,.brand svg{display:none}header{gap:6px}h1{font-size:18px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="brand">
+ <svg viewBox="0 0 50 50" aria-hidden="true"><g stroke="#ffdc85" stroke-width="1.5" fill="none" stroke-linejoin="round"><path d="M25 1 31 16 42 8 35 19 49 25 35 31 42 42 31 35 25 49 19 35 8 42 15 31 1 25 15 19 8 8 19 15Z" fill="#173f56"/><circle cx="25" cy="25" r="14" fill="#092d42"/><circle cx="25" cy="25" r="10.5" stroke="#7cd3c7"/><path d="m18 23 5 1h4l5-1v4h-3v4h-8v-4h-3Z M22 27h.1m5.8 0h.1M25 18l2 2-2 2-2-2Z"/></g></svg>
+ <h1>星夜之城<small>漫游影集</small></h1></div>
+ <nav><a class="movie" href="./双境漫游.mp4">实机短片</a><a class="play" href="../dist/星夜之城.html">进入星城</a></nav>
+</header>
+<section>
+ <figure>
+  <div id="view" class="compare">
+    <img id="alternate" alt="" draggable="false">
+    <img id="base" alt="" draggable="false">
+    <div id="divider"></div>
+    <input id="bar" type="range" aria-label="拖动对比两种画风，左边为油画，右边为方块" min="0" max="100" value="50">
+  </div>
+  <figcaption>
+   <div class="foot">
+    <div class="title"><span id="number">01</span><h2 id="name" aria-live="polite"></h2></div>
+    <div class="switch" id="switch"><button data-mode="oil">油画</button><button data-mode="compare">对照</button><button data-mode="voxel">方块</button></div>
+   </div>
+   <div class="info">
+    <p id="caption"></p>
+    <div class="links"><a id="rawA" target="_blank" rel="noopener">油画原图</a><a id="rawB" target="_blank" rel="noopener">方块原图</a></div>
+   </div>
+  </figcaption>
+ </figure>
+ <aside>
+   <p>实机截图<span>1920 × 1080</span></p>
+   <div id="list" aria-label="选择场景"></div>
+ </aside>
+</section>
+<footer>拖动分隔线即可对照同一视角的两种画风。在城中，按 B 或点击方块图标随时切换。按 P 保存自己的风景。　<a style="color:var(--gold)" href="./星夜之城.mp4">观看 52 秒无声巡游 ↗</a></footer>
+</main>
+<script>
+const scenes=[
+  ['bridge','星河长桥','01-oil','02-voxel','踏上长桥，沿着两列火光走向太阳神殿。'],
+  ['sky','飞越湖城','07-flight','08-voxel-flight','五座图腾苏醒后，羽蛇游过神殿，湖面接住了漫天星雨。'],
+  ['vortex','流星天穹','13-vortex','14-vortex-voxel','从地图前往流星天穹，向前飞进旋涡，拨动一万多枚悬浮的笔触。'],
+  ['bird','机关蜂鸟','11-clockwork','12-clockwork-voxel','青玉栖台上的机关蜂鸟会转动铜制翼轴。点按蜂鸟可以唤醒它，再按 E 可以召回。'],
+  ['moon','月影之门','10-moon-gate-oil','09-moon-gate','站在环形石门下，可以看见远处神殿上的太阳石。'],
+  ['wake','图腾苏醒','05-guardian',null,'图腾的光环亮起，金粉沿着鸟群的翅膀散进花园。'],
+  ['break','击碎星晶','03-break',null,'星晶四散成碎屑，周围石面随之变暗。按 R 可以复原。'],
+  ['build','方块搭建','04-build',null,'用青玉、日金、夜石、回纹石和星晶搭出一座拱门。画面中的 18 块均在漫游中逐块放置。'],
+  ['wind','羽蛇过境','06-serpent',null,'唤醒风之门的羽蛇图腾，跟着它飞越长桥和远山。'],
+  ['map','星城地图','15-map',null,'九处地标随时可达。选择巡游全城，就能沿着预设航线飞行 52 秒。']
+]
+const el=id=>document.getElementById(id)
+let index=0, mode='compare'
+function display(which) {
+  const dual=!!scenes[index][3]
+  if(dual)mode=which
+  const active=dual?which:'oil'
+  el('view').classList.toggle('compare',active==='compare')
+  el('switch').hidden=!dual
+  el('bar').value=active==='compare'?50:active==='oil'?100:0
+  el('view').style.setProperty('--val',el('bar').value+'%')
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===active))
+}
+function show(i) {
+  index=i
+  const [key,title,a,b,description]=scenes[i]
+  el('name').textContent=title
+  el('number').textContent=String(i+1).padStart(2,'0')
+  el('caption').textContent=description
+  el('rawA').textContent=b?'油画原图':'查看原图'
+  el('rawA').href=el('base').src=a+'.png'
+  el('base').alt=title+(b?' · 油画':'')
+  el('alternate').hidden=el('rawB').hidden=!b
+  if(b){
+    el('rawB').href=el('alternate').src=b+'.png'
+    el('alternate').alt=title+' · 方块'
+  }
+  document.querySelectorAll('.tab').forEach((t,j)=>t.setAttribute('aria-current',i===j))
+  display(mode)
+}
+function openScene(i){
+  location.hash=scenes[i][0]
+  show(i)
+}
+scenes.forEach(([key,title,a,b],i)=>{
+  const button=document.createElement('button')
+  button.className='tab'
+  button.innerHTML='<img src="thumbs/'+a+'.webp" alt="">'+title+(b?'<small>对照</small>':'')
+  button.onclick=()=>{openScene(i);if(innerWidth<=1050)el('view').scrollIntoView({block:'nearest'})}
+  el('list').append(button)
+})
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>display(b.dataset.mode))
+el('bar').oninput=e=>el('view').style.setProperty('--val',e.target.value+'%')
+function readHash(){show(Math.max(0,scenes.findIndex(a=>a[0]===location.hash.slice(1))))}
+addEventListener('hashchange',readHash)
+addEventListener('keydown',e=>{
+ if(e.target===el('bar'))return
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight')openScene((index+(e.key==='ArrowLeft'?-1:1)+scenes.length)%scenes.length)
+})
+readHash()
+</script>
+</body>
+</html>
