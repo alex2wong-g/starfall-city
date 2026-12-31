@@ -2,7 +2,8 @@ import groveArt from './art/portal-grove.webp'
 import lakeArt from './art/portal-lake.webp'
 import * as T from 'three'
 import { clamp, vec, EYE, SPAWN } from './core.js'
-import { clearings, forestWorld, flowers } from './forest.js'
+import { forestWorld } from './forest.js'
+import { clearings } from './hollows.js'
 import { icon, seal } from './glyphs.js'
 
 const $ = id => document.getElementById(id)
@@ -25,19 +26,12 @@ const panel = `<section id="prologue" hidden>
 
 const mountNames = { dragon: '羽蛇龙', bird: '机关蜂鸟' }
 export function passages(game, locations = false) {
-  const stops = clearings
-    .map(
-      ([name], i) =>
-        `<button data-stop="${i}">${icon('pin', 17)}${name}<small>${i === 0 ? '溪谷起点' : i === 4 ? '回到星城' : game.forest?.lit.has(i - 1) ? '已绽放' : flowers[i - 1][3]}</small></button>`
-    )
-    .join('')
-  if (locations)
-    return `<p class="journey-text">沿溪寻找三朵梦花，靠近按 E，或点按晶石。三花齐放时，金蝶会为你引路。</p><div class="grove-links">${stops}</div><button class="return-city" data-trip="city">返回星夜之城 ${icon('arrow', 16)}</button>`
+  if (locations) return game.forest.quest.map()
   return `<div class="portals">
  <button data-trip="city" class="lake-card" style="background-image:linear-gradient(0deg,#02101df7,#04143230),url('${lakeArt}')"><small>梵高 · 星月夜</small><b>星夜之城</b><span>${game.forest ? '回到长桥' : '当前画境 · 回到长桥'} ${icon('arrow', 15)}</span></button>
  <button data-trip="grove" class="grove-card" style="background-image:linear-gradient(0deg,#02101df7,#04143230),url('${groveArt}')"><small>卢梭 · 梦</small><b>月影秘林</b><span>${game.forest ? '当前画境 · 回到溪谷' : '穿过画门'} ${icon('arrow', 15)}</span></button>
  </div>
- <p class="journey-text">选一位同行的守护者。乘坐时拖动画面环顾四周，按住 W 加速，S 放慢，Esc 离开。</p>
+ <p class="journey-text">选一位同行的守护者。移动鼠标或在触屏上滑动环视，按住 W 加速，S 放慢，Esc 离开。</p>
  <div class="ride-links"><button data-trip="dragon">${icon('wings')}骑乘羽蛇龙 <small>G</small></button><button data-trip="bird">${icon('wings')}乘坐机关蜂鸟 <small>K</small></button></div>
  <button data-trip="opening" class="return-city">${icon('play', 15)}重看序章 · 群星初醒</button>`
 }
@@ -152,13 +146,14 @@ export class Journey {
     g.hover(null)
     g.blocks.toggle(false)
     if (forest && !app.forest) app.forest = forestWorld(app)
+    g.forest?.quest.stop()
     g.forest = forest ? app.forest : null
     const parent = forest ? app.forest.scene : app.scene
     parent.add(app.dragon.group, app.hummingbird.group)
     app.player.solids = forest ? g.forest.solids : app.city.solids
     $('hud').classList.toggle('in-forest', forest)
     $('brand').querySelector('h1').textContent = forest ? '月影秘林' : '星夜之城'
-    $('click-hint').textContent = forest ? '点花' : '击碎'
+    $('click-hint').textContent = forest ? '采集' : '击碎'
     g.ui.ceremony = 0
     if (forest) g.forest.move(index)
     else app.player.warp(SPAWN)
@@ -166,7 +161,18 @@ export class Journey {
     g.updateCamera()
     g.ui.updateStats()
     g.guideTime = 0
-    g.ui.notify(forest ? clearings[index][0] + '  ·  在地图中寻找三朵梦花' : '重返星河长桥', 3)
+    g.ui.notify(
+      forest
+        ? index
+          ? clearings[index][0] + '　·　' + (index >= 10 && index <= 12 ? '互动开启挑战' : '靠近后互动')
+          : g.forest.quest.state.end
+            ? '春天回来了，欢迎回家。'
+            : g.forest.quest.state.met
+              ? '旅程继续　·　' + g.forest.quest.track()[2]
+              : '飞碟偷走了春天。循着金色光点去蜂巢。'
+        : '重返星河长桥',
+      2.6
+    )
     g.sound.gate()
     app.lakeDirty = true
     this.flash()

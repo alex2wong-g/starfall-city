@@ -177,7 +177,13 @@ export class Play {
     this.save()
   }
   reset() {
-    if (this.app.forest) this.app.forest.lit.clear()
+    if (this.app.forest) {
+      this.app.forest.lit.clear()
+      this.app.forest.quest.reset()
+    }
+    try {
+      localStorage.removeItem('starfall.spring.1')
+    } catch {}
     try {
       localStorage.removeItem('starfall.lilies')
     } catch {}
@@ -325,20 +331,7 @@ export class Play {
   }
   action(point = center, interaction = false) {
     if (this.overlay || this.mount || this.intro) return
-    if (this.forest) {
-      let i = this.forest.nearest()
-      if (!interaction) {
-        this.ray.setFromCamera(point, this.app.camera)
-        i = this.forest.seeds.findIndex(
-          s => this.ray.ray.distanceToPoint(s.p) < 1.95 && s.p.distanceTo(this.app.camera.position) < 19
-        )
-        if (i < 0 && this.forest.nearest() === 3) i = 3
-        if (i < 0) return
-      }
-      this.forest.activate(i)
-      this.ui.updateStats()
-      return
-    }
+    if (this.forest) return this.forest.quest.action(point, interaction)
     if (interaction && this.byDoor()) {
       this.journey.world(true)
       return
@@ -369,7 +362,14 @@ export class Play {
     const p = this.player.pos
     return !this.forest && Math.hypot(p.x, p.z - 62) < 8.5 && p.y < 6
   }
+  turn(dx, dy, rate) {
+    if (this.mount) {
+      this.journey.orbit -= dx * rate
+      this.journey.tilt = clamp(this.journey.tilt + dy * rate, -0.45, 0.58)
+    } else this.player.look(dx * rate, dy * rate)
+  }
   clearMotion() {
+    this.cursor = null
     this.buttons.clear()
     this.pressed = null
     this.stick = { x: 0, y: 0 }
@@ -382,14 +382,14 @@ export class Play {
       return
     }
     if (!this.canvas.requestPointerLock) {
-      this.ui.notify('当前环境下可以拖动转向')
+      this.ui.notify('移动鼠标即可转向')
       return
     }
     try {
       const result = this.canvas.requestPointerLock()
-      result?.catch(() => this.ui.notify('可直接拖动画面环顾四周'))
+      result?.catch(() => this.ui.notify('可直接移动鼠标环顾四周'))
     } catch {
-      this.ui.notify('可直接拖动画面环顾四周')
+      this.ui.notify('可直接移动鼠标环顾四周')
     }
   }
   setup(ui) {
@@ -418,7 +418,7 @@ export class Play {
       if (e.ctrlKey && e.code !== 'ControlLeft' && e.code !== 'ControlRight' && e.code !== 'Space') return
       if (e.code !== 'KeyV' && !(this.intro === 'title' && ['Enter', 'Space'].includes(e.code)))
         this.sound.unlock()
-      if (this.journey?.key(e)) {
+      if (this.forest?.quest.key(e) || this.journey?.key(e)) {
         e.preventDefault()
         return
       }
@@ -481,7 +481,7 @@ export class Play {
       this.pointer = { ...center }
       if (this.locked) ui.notify('已自由环视，按 Esc 释放鼠标', 2)
     })
-    document.addEventListener('pointerlockerror', () => ui.notify('可直接拖动画面环顾四周'))
+    document.addEventListener('pointerlockerror', () => ui.notify('可直接移动鼠标环顾四周'))
     const unlock = e => {
       if (!e.target.closest?.('#volume, #mix-master, #begin')) this.sound.unlock()
     }
@@ -509,30 +509,40 @@ export class Play {
       this.pressed = { id: e.pointerId, x: e.clientX, y: e.clientY, dragging: false }
       canvas.setPointerCapture(e.pointerId)
     })
+    // Hover is the default. Reset the reference at UI boundaries to avoid snapping
+    // after selecting a destination or moving back into the window.
     canvas.addEventListener('pointermove', e => {
-      if (this.overlay) return
+      if (this.overlay || this.touring || this.intro) return
       if (this.locked) {
-        p.look(e.movementX * 0.00225, e.movementY * 0.00225)
+        this.turn(e.movementX, e.movementY, 0.00225)
         return
       }
       const a = this.pressed
-      if (!a) {
+      if (a && a.id !== e.pointerId) return
+      if (e.pointerType === 'mouse') {
+        const last = this.cursor
+        this.cursor = { x: e.clientX, y: e.clientY, steady: e.altKey }
         this.pointer = coords(e)
+        if (a && Math.hypot(e.clientX - a.x, e.clientY - a.y) > 4) a.dragging = true
+        if (last && !e.altKey && !this.forest?.quest.aiming)
+          this.turn(e.clientX - last.x, e.clientY - last.y, 0.00255)
         return
       }
-      if (a.id !== e.pointerId) return
+      if (!a) return
       const dx = e.clientX - a.x,
         dy = e.clientY - a.y
       if (!a.dragging && Math.hypot(dx, dy) < 4) return
-      const rate = e.pointerType === 'touch' ? 0.0044 : 0.00335
-      if (this.mount) {
-        this.journey.orbit -= dx * rate
-        this.journey.tilt = clamp(this.journey.tilt + dy * rate, -0.45, 0.58)
-      } else p.look(dx * rate, dy * rate)
+      if (!this.forest?.quest.aiming) this.turn(dx, dy, 0.0044)
       a.x = e.clientX
       a.y = e.clientY
       a.dragging = true
       this.pointer = { ...center }
+    })
+    window.addEventListener('keydown', e => {
+      if (this.cursor && e.key === 'Alt') this.cursor.steady = true
+    })
+    window.addEventListener('keyup', e => {
+      if (this.cursor && e.key === 'Alt') this.cursor.steady = false
     })
     canvas.addEventListener('pointerup', e => {
       if (e.pointerId !== this.pressed?.id) return
@@ -547,6 +557,7 @@ export class Play {
       this.pressed = null
     })
     canvas.addEventListener('pointerleave', () => {
+      this.cursor = null
       if (!this.pressed) this.pointer = { ...center }
     })
     canvas.addEventListener('contextmenu', e => e.preventDefault())
@@ -565,6 +576,15 @@ export class Play {
   }
   update(dt) {
     const { player: p, buttons: keys, app } = this
+    const m = this.cursor
+    if (m && !m.steady && !this.overlay && !this.intro && !this.touring && !this.forest?.quest.aiming) {
+      const edge = (x, size) => clamp((x - size + 22) / 21, 0, 1) - clamp((22 - x) / 21, 0, 1)
+      this.turn(edge(m.x, innerWidth), edge(m.y, innerHeight) * 0.65, dt * 1.53)
+    }
+    if (this.forest?.quest.aiming) {
+      this.ui.tick(dt)
+      return
+    }
     if (this.intro || this.mount) {
       this.journey.advance(dt)
       return

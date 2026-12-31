@@ -24,7 +24,7 @@ export const modes = { scene: '随景切换', list: '列表循环', one: '单曲
 export function setting(game) {
   if (game.intro === 'film') return game.journey.age < 10.4 ? 2 : 1
   if (game.mount) return 1
-  if (game.forest) return game.player.flying ? 1 : 3
+  if (game.forest) return game.forest.quest.game?.type === 11 ? 2 : game.player.flying ? 1 : 3
   const p = game.player
   const place = locationOf(p.pos)
   if (game.blocks.active) return 3

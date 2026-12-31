@@ -1,5 +1,4 @@
 import { passages } from './journey.js'
-import { flowers } from './forest.js'
 import { locationOf, altitude, DEG, EDGE } from './core.js'
 import { materials } from './blocks.js'
 import { DURATION } from './voyage.js'
@@ -70,7 +69,7 @@ function intro() {
     </button>
     <div id="controls">
       <span>${['W', 'A', 'S', 'D'].map(key).join('')}<b>移动</b></span>
-      <span>${icon('drag', 17)}<b>拖动视角</b></span>
+      <span>${icon('drag', 17)}<b>移动鼠标环视</b></span>
       <span id="jump">${key('空格')}<b>跳跃</b></span>
       <span>${icon('pointer', 19)}<b id="click-hint">击碎</b></span>
       <span>${key('E')}<b>互动</b></span>
@@ -296,7 +295,7 @@ export class UI {
             ? instructions()
             : type === 'music'
               ? musicPanel(g.sound)
-              : `<p class="intro">所有图腾将重新入眠，星屑与星环进度将清零，击碎的物件会回到原位。你搭建的方块和梦花进度也会清除。</p>
+              : `<p class="intro">所有图腾将重新入眠，星屑与星环进度将清零，击碎的物件会回到原位。你搭建的方块、花圃、秘林剧情与挑战记录也会清除。</p>
       <div class="full-actions"><button data-command="back">取消</button><button data-command="confirm">确认重置</button></div>`
     this.dialog.className = 'dialog-' + type
     this.dialog.innerHTML = `<div class="dialog-top">${seal()}<h2 id="panel-title" ${type === 'music' ? 'tabindex="-1" autofocus' : ''}>${name}</h2><span></span>
@@ -396,12 +395,8 @@ export class UI {
       a = g.near
     let tip = ''
     if (g.forest) {
-      const index = g.forest.nearest()
-      if (index >= 0)
-        tip =
-          (this.touch ? icon('hand', 17) : key('E')) +
-          ' ' +
-          (index === 3 ? '返回星夜之城' : (g.forest.lit.has(index) ? '再听' : '唤醒') + flowers[index][3])
+      const text = g.forest.quest.prompt()
+      if (text) tip = (this.touch ? icon('hand', 17) : key('E')) + ' ' + text
     } else if (g.byDoor()) tip = (this.touch ? icon('hand', 17) : key('E')) + ' 穿过月门 · 月影秘林'
     else if (a)
       tip =
@@ -425,16 +420,7 @@ export class UI {
     $('aim').classList.toggle('focused', !!g.target || !!a)
     $('ticks').style.transform = `translateX(${((p.yaw / DEG) * 3.58).toFixed(2)}px)`
     if (++this.frame % 4 === 1) {
-      set(
-        $('district'),
-        g.forest
-          ? p.pos.z < -5 && p.pos.z > -28 && Math.abs(p.pos.x) < 9
-            ? '翡翠洞窟'
-            : p.pos.x < -23
-              ? '蝶栖古树'
-              : '月照溪谷'
-          : locationOf(p.pos)
-      )
+      set($('district'), g.forest ? g.forest.quest.district : locationOf(p.pos))
       if (p.flying) set($('height'), '高度 ' + altitude(p.pos.y) + ' m')
       if (Math.max(Math.abs(p.pos.x), Math.abs(p.pos.z)) > EDGE - 0.1 && this.noticeTime < -0.8)
         this.notify(g.forest ? '已到森林边界，转身继续探索' : '已到湖畔边界，转身继续探索', 2)

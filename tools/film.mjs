@@ -8,7 +8,8 @@ import sharp from 'sharp'
 
 const framesOnly = process.argv.includes('--frames')
 const journey = process.argv.includes('--journey')
-const seconds = journey ? 52 : 32,
+const spring = process.argv.includes('--spring')
+const seconds = spring ? 40 : journey ? 52 : 32,
   fps = 30
 const scratch = 'checks/scratch/'
 await mkdir(scratch, { recursive: true })
@@ -21,7 +22,7 @@ const { page, browser, errors } = await session(
 )
 try {
   await page.evaluate(
-    async ({ seconds, fps, journey }) => {
+    async ({ seconds, fps, journey, spring }) => {
       const { player: p, game: g, ui, camera } = art
       ui.hide(true)
       g.sound.enabled = true
@@ -30,17 +31,22 @@ try {
       g.sound.connect(audio)
       // The 32-second edit condenses a walk, a building session and a flight.
       // Route the three excerpts through the same gain, ducking and limiter as the game.
-      for (const [index, offset, start, end] of journey
+      for (const [index, offset, start, end] of spring
         ? [
-            [5, 8, 0, 11.65],
-            [2, 0, 10.4, 36.9],
-            [6, 10, 35.65, 52]
+            [7, 15, 0, 23.25],
+            [3, 29, 22, 40]
           ]
-        : [
-            [0, 33.4, 0, 7.7],
-            [6, 40, 6.45, 17.9],
-            [2, 31, 16.65, 32]
-          ]) {
+        : journey
+          ? [
+              [5, 8, 0, 11.65],
+              [2, 0, 10.4, 36.9],
+              [6, 10, 35.65, 52]
+            ]
+          : [
+              [0, 33.4, 0, 7.7],
+              [6, 40, 6.45, 17.9],
+              [2, 31, 16.65, 32]
+            ]) {
         const node = audio.createBufferSource(),
           volume = audio.createGain()
         node.buffer = await g.sound.music.decode(index)
@@ -68,7 +74,7 @@ try {
         for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode(...a.subarray(i, i + 8192))
         return btoa(s)
       }
-      if (journey) return
+      if (journey || spring) return
       const pose = (x, y, z, yaw, pitch) => {
         p.warp({ x, y, z, yaw, pitch })
         p.flying = y > 0.002
@@ -176,10 +182,11 @@ try {
         if (art.city.solids.blocked(p.pos.x, p.pos.y, p.pos.z)) throw new Error('Solid collision at ' + frame)
       }
     },
-    { seconds, fps, journey }
+    { seconds, fps, journey, spring }
   )
-  if (journey) await page.evaluate(journeyFrames, fps)
-  if (framesOnly && !journey) {
+  if (spring) await page.evaluate(springFrames, fps)
+  else if (journey) await page.evaluate(journeyFrames, fps)
+  if (framesOnly && !journey && !spring) {
     const tiles = []
     await page.exposeFunction('tile', async (frame, data) => {
       const n = tiles.length
@@ -217,12 +224,12 @@ try {
       scratch + 'shots.mp4',
       seconds,
       fps,
-      journey ? '星夜之城 · 画境奇旅' : '星夜之城 · 两种画风'
+      spring ? '月影秘林 · 春归万物' : journey ? '星夜之城 · 画境奇旅' : '星夜之城 · 两种画风'
     )
     const sound = Buffer.from(await page.evaluate(() => window.pcm()), 'base64')
     assert.equal(sound.length, 44100 * seconds * 4)
     await writeFile(scratch + 'mix.s16', sound)
-    const out = journey ? 'preview/画境奇旅.mp4' : 'preview/双境漫游.mp4'
+    const out = spring ? 'preview/春归秘林.mp4' : journey ? 'preview/画境奇旅.mp4' : 'preview/双境漫游.mp4'
     execFileSync(ffmpeg.path, [
       '-v',
       'error',
@@ -310,6 +317,99 @@ function journeyFrames(fps) {
     c.fillText(i < 5 ? document.getElementById('subtitles').textContent : labels[i - 5], w / 2, h * 0.968)
     c.globalAlpha = Math.max(0, 1 - Math.min(t - beats[i], beats[i + 1] - t) / 0.4)
     c.fillStyle = '#020912'
+    c.fillRect(0, 0, w, h)
+    c.globalAlpha = 1
+  }
+}
+
+// A guided tour made from actual game actions and the live camera.
+function springFrames(fps) {
+  const { game: g, canvas, player: p } = art
+  const j = g.journey
+  const overlay = (window.movieCanvas = document.createElement('canvas'))
+  const w = (overlay.width = canvas.width),
+    h = (overlay.height = canvas.height)
+  const c = overlay.getContext('2d', { alpha: false })
+  c.textAlign = 'center'
+  c.font = '500 ' + Math.round(h * 0.029) + 'px "Songti SC",serif'
+  c.letterSpacing = '4px'
+  const cuts = [0, 4, 7, 10, 14, 17, 20, 23, 29, 34, 37, 40]
+  const labels = [
+    '月影秘林　·　谁偷走了春天？',
+    '琥珀蜂巢　·　听蜂后讲述那场夜袭',
+    '红莲之岸　·　采一束花粉',
+    '朱霞果园　·　让荒枝重新结果',
+    '白兔花园　·　和团子分享第一口春天',
+    '星籽花圃　·　亲手种下铃兰灯',
+    '回声菇谷　·　记住光的顺序',
+    '观星台　·　击落飞碟，夺回花粉',
+    '风铃航道　·　穿过云端的金环',
+    '岁轮神树　·　寻找遗失的花瓣',
+    '月影秘林　·　与机关蜂鸟同行'
+  ]
+  const go = i => j.world(true, i)
+  const act = () => g.action(undefined, true)
+  go(0)
+  const q = g.forest.quest
+  window.storyFrame = frame => {
+    const t = (g.sound.at = frame / fps)
+    if (t < 4) {
+      p.pos.z = 34 - t * 0.88
+      p.pitch = 0.18 + 0.037 * t
+    }
+    if (t === 4) go(5)
+    if (t === 5) act()
+    if (t === 7) go(1)
+    if (t === 8) act()
+    if (t === 10) go(7)
+    if (t === 11) act()
+    if (t === 13.5) act()
+    if (t === 14) go(6)
+    if (t === 15) act()
+    if (t === 17) {
+      go(0)
+      q.burstPod(0)
+      q.garden.select(2)
+    }
+    if (t === 17.5) q.garden.sow()
+    if (t === 20) {
+      go(10)
+      act()
+    }
+    if (t === 23) {
+      go(11)
+      act()
+    }
+    if (t >= 24 && t < 29 && frame % 20 === 0 && q.game) {
+      const d = q.discs.find(d => d.visible)
+      if (d) g.action(d.p.clone().project(art.camera))
+    }
+    if (t === 29) {
+      if (!q.state.sky) throw Error('Missed saucers')
+      go(12)
+      act()
+      g.buttons.add('KeyW')
+    }
+    if (t > 29 && t < 34) {
+      const delta = q.rings[q.game.count].position.x - p.pos.x
+      if (delta > 1) g.buttons.add('KeyD')
+      else g.buttons.delete('KeyD')
+    }
+    if (t === 34) go(13)
+    if (t === 37) j.mount('bird')
+    if (t > 4 && t < 17) p.yaw += 0.032 / fps
+    if (t > 34 && t < 37) p.pitch += 0.25 / fps
+    if (t > 37) j.orbit -= 0.12 / fps
+    art.paintFrame(1 / fps)
+    c.drawImage(canvas, 0, 0)
+    const i = cuts.findLastIndex(x => x <= t)
+    c.fillStyle = '#090d20'
+    c.fillRect(0, 0, w, h * 0.05)
+    c.fillRect(0, 0.916 * h, w, 0.084 * h)
+    c.fillStyle = '#ffedbd'
+    c.fillText(labels[i], w / 2, h * 0.967)
+    c.globalAlpha = Math.max(0, 1 - Math.min(t - cuts[i], cuts[i + 1] - t) / 0.31)
+    c.fillStyle = '#090d20'
     c.fillRect(0, 0, w, h)
     c.globalAlpha = 1
   }

@@ -25,7 +25,9 @@ async function desktop() {
     )
     assert(a > 0 && a < 1440 && b > 0 && b < 900, 'target inside viewport')
     assert.equal(await run(([a, b]) => document.elementFromPoint(a, b).id, [a, b]), 'world')
+    await page.keyboard.down('Alt')
     await page.mouse.click(a, b, { button })
+    await page.keyboard.up('Alt')
   }
   const inventory = () => run(() => art.game.blocks.save())
   try {
@@ -84,7 +86,9 @@ async function desktop() {
     await page.mouse.move(720, 430)
     await wait(2780)
     await shot('voxel-bridge')
+    await page.keyboard.down('Alt')
     await page.mouse.click(1023, 684)
+    await page.keyboard.up('Alt')
     await until(() => art.game.score === 3)
     await key('b')
     assert(!(await run(() => art.voxels.on)))

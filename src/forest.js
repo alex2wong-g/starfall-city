@@ -1,3 +1,6 @@
+import { Spring } from './spring.js'
+import { nightGarden } from './borealis.js'
+import { clearings, flowers, landmarks } from './hollows.js'
 import * as T from 'three'
 import { Solids, seeded, vec, TAU, SEA, clamp } from './core.js'
 
@@ -5,9 +8,16 @@ const river = z => 5 + Math.sin(z * 0.087) * 4 + Math.sin(z * 0.034) * 7
 function height(x, z) {
   const bank = clamp((Math.abs(x - river(z)) - 2.5) * 0.26, 0, 1)
   const hills = clamp((Math.abs(x) - 11) / 32, 0, 1)
+  let pad = 1
+  for (let i = 5; i < clearings.length; i++) {
+    const [, u, v, , , air] = clearings[i]
+    if (!air) pad = Math.min(pad, clamp(((x - u) ** 2 + (z - v + 5) ** 2 - 59) / 100, 0, 1))
+  }
   return (
     SEA +
-    bank *
+    (1 - pad) * 1.65 +
+    pad *
+      bank *
       (1.47 +
         0.36 * Math.sin(0.22 * x + 0.11 * z) +
         0.42 * Math.cos(z * 0.25) +
@@ -19,57 +29,20 @@ class Roots extends Solids {
     return Math.max(height(x, z), super.floor(x, z, y, r))
   }
 }
-export const clearings = [
-  ['月照溪谷', 0, 34, 0, 0.12],
-  ['红莲之岸', -4, 20, 0.42, 0.04],
-  ['翡翠洞窟', 0, -11, 0, 0.06],
-  ['蝶栖古树', -37, -17, 0.36, 0.04],
-  ['画中之门', 0, 47, Math.PI, 0.06]
-]
-export const flowers = [
-  [-6.5, 14, 0xff6148, '绯红莲'],
-  [0, -19, 0x4bfff0, '夜光兰'],
-  [-39, -23, 0xffcd48, '金蝶花']
-]
-
 export function forestWorld(app) {
   const scene = new T.Scene(),
     solids = new Roots(),
     rand = seeded(8423)
   const clock = app.clock
-  const night = 0x194c4b
+  const night = 0x182b51
   scene.background = new T.Color(night)
   scene.fog = new T.FogExp2(night, 0.022)
-  scene.add(new T.HemisphereLight(0xe7fff9, 0x416395, 1.69))
-  const light = new T.DirectionalLight(0xffe4a7, 2.19)
+  scene.add(new T.HemisphereLight(0xffe5fb, 0x4f3c9b, 1.82))
+  const light = new T.DirectionalLight(0xffd18e, 2.58)
   light.position.set(22, 35, -19)
   scene.add(light)
-  const sky = new T.Mesh(
-    new T.SphereGeometry(310, 44, 24),
-    new T.ShaderMaterial({
-      side: T.BackSide,
-      depthWrite: false,
-      vertexShader: `varying vec3 ray;void main(){ray=position;gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.)).xyww;}`,
-      fragmentShader: `varying vec3 ray;void main(){
-      vec3 r=normalize(ray);float v=max(0.,r.y);
-      float d=distance(r,normalize(vec3(.048,.435,-1.)));
-      vec3 c=mix(vec3(.095,.29,.3),vec3(.012,.054,.14),smoothstep(.02,.84,v));
-      c+=vec3(.36,.48,.33)*exp(-5.*d)+vec3(.28,.24,.11)*exp(-12.*d);
-      c=mix(c,vec3(1.,.97,.73),1.-smoothstep(.108,.11,d));
-      // Distant forested ridges wrap around the horizon without a seam.
-      float a=atan(r.x,r.z);
-      for(int i=0;i<3;i++){
-        float b=float(i),q=a+b*2.67;
-        float h=.14-.041*b+.05*sin(8.*q)+.023*cos(19.*q)+.013*sin(51.*q)+.004*sin(201.*q);
-        c=mix(c,mix(vec3(.22,.46,.43),vec3(.095,.29,.3),b*.36),1.-smoothstep(h,h+.009,r.y));
-      }
-      c=mix(vec3(.095,.29,.3),c,smoothstep(-.06,.065,r.y));
-      gl_FragColor=vec4(c,1.);
-    }`
-    })
-  )
-  sky.frustumCulled = false
-  scene.add(sky)
+  const spring = { value: 0 }
+  nightGarden(scene, clock, spring)
   // One shared stone texture supplies pigment variation. Project it in world
   // space for moss, in trunk space for bark, and along the vein of each leaf.
   function surface(kind) {
@@ -162,8 +135,8 @@ export function forestWorld(app) {
     void main(){vec2 q=p.xz;float t=clock*.7;
     float n=sin(q.y*6.+1.6*sin(q.x*2.1+q.y+t)+t*1.3)+.6*sin(q.y*13.+q.x*2.-t)+.29*sin(q.y*29.+t);
     float l=exp(-.27*abs(q.x-5.-3.*sin(q.y*.31)+n));
-    vec3 c=mix(vec3(.015,.14,.21),vec3(.045,.56,.57),l)+vec3(.56,.78,.52)*smoothstep(1.17,1.81,n)*l;
-    gl_FragColor=vec4(mix(c,vec3(.08,.26,.29),smoothstep(9.,86.,distance(p,cameraPosition))),1.);}`
+    vec3 c=mix(vec3(.06,.065,.28),vec3(.04,.76,.79),l)+vec3(.56,.78,.52)*smoothstep(1.17,1.81,n)*l;
+    gl_FragColor=vec4(mix(c,vec3(.095,.17,.32),smoothstep(9.,86.,distance(p,cameraPosition))),1.);}`
     })
   )
   water.rotation.x = -Math.PI / 2
@@ -214,7 +187,7 @@ export function forestWorld(app) {
     add(kind, mid.x, mid.y, mid.z, w, diff.length() + 0.06, w, c, e.x, e.y, e.z)
   }
   const pick = list => list[Math.floor(rand(0, list.length))]
-  const greens = [0x257055, 0x0a493e, 0x317650, 0x526f30, 0x214d33, 0x83a442, 0x147158, 0x235443, 0x087064]
+  const greens = [0x078a82, 0x11446c, 0x25a882, 0x477944, 0x2c385f, 0x94c052, 0x0d929b, 0x5250a0, 0x118069]
   function fern(x, y, z, size, count = 10) {
     for (let i = 0; i < count; i++) {
       const a = i * 2.4 + size,
@@ -264,7 +237,7 @@ export function forestWorld(app) {
           s * 5.3,
           s * 2.42,
           s * 4.5,
-          pick([0x113b2d, 0x123332, 0x21533e, 0x214a2d]),
+          pick([0x173754, 0x192d54, 0x205862, 0x343576]),
           0,
           dir,
           0.16
@@ -293,7 +266,12 @@ export function forestWorld(app) {
   for (let i = 0; i < 340; i++) {
     const x = rand(-103, 103),
       z = rand(-102, 103)
-    if (safe(x, z) || (z < 34 && z > -38 && Math.abs(x) < 16)) continue
+    if (
+      safe(x, z) ||
+      (z < 34 && z > -40 && Math.abs(x) < 16) ||
+      clearings.some(([, u, v, , , air]) => !air && Math.hypot(x - u, z - v + 5) < 14)
+    )
+      continue
     tree(x, z, rand(1.05, 2.7))
   }
   for (const [x, z, s] of [
@@ -308,7 +286,8 @@ export function forestWorld(app) {
   for (let j = 0; j < 2750; j++) {
     const x = rand(-90, 90),
       z = rand(-92, 91)
-    if (!safe(x, z, 1.28)) fern(x, height(x, z) - 0.08, z, rand(0.48, 2.74), 7)
+    if (!safe(x, z, 1.28) && !clearings.some(([, u, v]) => Math.hypot(x - u, z - v + 5) < 5))
+      fern(x, height(x, z) - 0.08, z, rand(0.48, 2.74), 7)
   }
   for (let j = 0; j < 290; j++) {
     const s = j % 2 ? 1 : -1,
@@ -500,14 +479,33 @@ export function forestWorld(app) {
       z = rand(-72, 72)
     glow(x, rand(18, 50), z, rand(0.12, 0.38), pick([0xffce68, 0xfff597, 0x6efff9]), 1.2)
   }
+  landmarks({ add, branch, glow, fern, blossom, height, solids })
   const glowMaterial = new T.MeshBasicMaterial({ side: T.DoubleSide })
-  for (const { type, lit, items } of Object.values(groups)) {
-    const mesh = new T.InstancedMesh(geo[type], lit ? glowMaterial : surface(type), items.length)
-    items.forEach(([matrix, c], i) => {
-      mesh.setMatrixAt(i, matrix)
-      mesh.setColorAt(i, color.set(c))
-    })
-    scene.add(mesh)
+  // Group dense foliage spatially. Hidden cells cost neither vertex work nor
+  // material changes. Share the material across all cells of the same species.
+  const undergrowth = []
+  for (const { type, lit, items: parts } of Object.values(groups)) {
+    const material = lit ? glowMaterial : surface(type)
+    const cells = new Map()
+    for (const item of parts) {
+      const m = item[0].elements
+      const id =
+        parts.length < 900 ? 'all' : Math.floor((m[12] + 111) / 44) + 8 * Math.floor((m[14] + 111) / 44)
+      if (!cells.has(id)) cells.set(id, [])
+      cells.get(id).push(item)
+    }
+    for (const [id, items] of cells) {
+      const mesh = new T.InstancedMesh(geo[type], material, items.length)
+      items.forEach(([matrix, c], i) => {
+        mesh.setMatrixAt(i, matrix)
+        mesh.setColorAt(i, color.set(c))
+      })
+      scene.add(mesh)
+      if (id !== 'all') {
+        mesh.computeBoundingSphere()
+        undergrowth.push(mesh)
+      }
+    }
   }
   // Curved petals pivot independently in two rings when a bud is touched.
   const petals = new T.InstancedMesh(leaf, glowMaterial, seeds.length * 18)
@@ -577,16 +575,17 @@ export function forestWorld(app) {
   butterflies.frustumCulled = false
   for (let i = 0; i < 96; i++) butterflies.setColorAt(i, color.set(i % 4 < 2 ? 0xffaf43 : 0x5affd1))
   scene.add(butterflies)
-  return {
+  const forest = {
     scene,
     solids,
     seeds,
     lit,
     door,
     move(index) {
-      const [, x, z, yaw, pitch] = clearings[index]
-      app.player.warp({ x, z, y: height(x, z) + 0.03, yaw, pitch })
-      app.player.flying = false
+      const [, x, z, yaw, pitch, air] = clearings[index]
+      app.player.warp({ x, z, y: air ?? height(x, z) + 0.03, yaw, pitch })
+      app.player.flying = !!air
+      app.player.grounded = !air
     },
     nearest() {
       const pos = app.player.pos
@@ -607,10 +606,17 @@ export function forestWorld(app) {
         lit.size === 3 ? '三朵梦花已开，金蝶飞向月光' : flowers[i][3] + '绽放了  ·  梦花 ' + lit.size + ' / 3'
       )
       s.pulse = 1
+      forest.quest.pollen(i)
     },
     update(dt) {
+      forest.quest.update(dt)
+      butterflies.visible = !forest.quest.game
       const t = clock.value
-      scene.fog.density = 0.022 - 0.008 * clamp((app.camera.position.y - 12) / 20, 0, 1)
+      scene.fog.density = 0.019 - 0.009 * clamp((app.camera.position.y - 12) / 20, 0, 1)
+      for (const mesh of undergrowth)
+        mesh.visible =
+          app.camera.position.distanceTo(mesh.boundingSphere.center) - mesh.boundingSphere.radius <
+          1.98 / scene.fog.density
       swarm.material.uniforms.size.value = app.canvas.height
       swarm.material.uniforms.bloom.value = lit.size === 3 ? 1 : 0
       seeds.forEach((s, i) => {
@@ -656,4 +662,6 @@ export function forestWorld(app) {
       butterflies.instanceMatrix.needsUpdate = true
     }
   }
+  forest.quest = new Spring(app, forest, height, spring)
+  return forest
 }
