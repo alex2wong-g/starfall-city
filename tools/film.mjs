@@ -7,7 +7,8 @@ import ffmpeg from '@ffmpeg-installer/ffmpeg'
 import sharp from 'sharp'
 
 const framesOnly = process.argv.includes('--frames')
-const seconds = 32,
+const journey = process.argv.includes('--journey')
+const seconds = journey ? 52 : 32,
   fps = 30
 const scratch = 'checks/scratch/'
 await mkdir(scratch, { recursive: true })
@@ -16,11 +17,11 @@ const { page, browser, errors } = await session(
   framesOnly ? 864 : 1920,
   framesOnly ? 486 : 1080,
   false,
-  '&fixed=1'
+  journey ? '&fixed=1&intro=1' : '&fixed=1'
 )
 try {
   await page.evaluate(
-    async ({ seconds, fps }) => {
+    async ({ seconds, fps, journey }) => {
       const { player: p, game: g, ui, camera } = art
       ui.hide(true)
       g.sound.enabled = true
@@ -29,11 +30,17 @@ try {
       g.sound.connect(audio)
       // The 32-second edit condenses a walk, a building session and a flight.
       // Route the three excerpts through the same gain, ducking and limiter as the game.
-      for (const [index, offset, start, end] of [
-        [0, 33.4, 0, 7.7],
-        [6, 40, 6.45, 17.9],
-        [2, 31, 16.65, 32]
-      ]) {
+      for (const [index, offset, start, end] of journey
+        ? [
+            [5, 8, 0, 11.65],
+            [2, 0, 10.4, 36.9],
+            [6, 10, 35.65, 52]
+          ]
+        : [
+            [0, 33.4, 0, 7.7],
+            [6, 40, 6.45, 17.9],
+            [2, 31, 16.65, 32]
+          ]) {
         const node = audio.createBufferSource(),
           volume = audio.createGain()
         node.buffer = await g.sound.music.decode(index)
@@ -61,6 +68,7 @@ try {
         for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode(...a.subarray(i, i + 8192))
         return btoa(s)
       }
+      if (journey) return
       const pose = (x, y, z, yaw, pitch) => {
         p.warp({ x, y, z, yaw, pitch })
         p.flying = y > 0.002
@@ -168,9 +176,10 @@ try {
         if (art.city.solids.blocked(p.pos.x, p.pos.y, p.pos.z)) throw new Error('Solid collision at ' + frame)
       }
     },
-    { seconds, fps }
+    { seconds, fps, journey }
   )
-  if (framesOnly) {
+  if (journey) await page.evaluate(journeyFrames, fps)
+  if (framesOnly && !journey) {
     const tiles = []
     await page.exposeFunction('tile', async (frame, data) => {
       const n = tiles.length
@@ -203,11 +212,17 @@ try {
     assert.equal(sound.length, 44100 * seconds * 4)
     console.log('Verified 960 frames, 25 key views and', sound.length / 2, 'sound samples')
   } else {
-    await record(page, scratch + 'shots.mp4', seconds, fps, '星夜之城 · 两种画风')
+    await record(
+      page,
+      scratch + 'shots.mp4',
+      seconds,
+      fps,
+      journey ? '星夜之城 · 画境奇旅' : '星夜之城 · 两种画风'
+    )
     const sound = Buffer.from(await page.evaluate(() => window.pcm()), 'base64')
     assert.equal(sound.length, 44100 * seconds * 4)
     await writeFile(scratch + 'mix.s16', sound)
-    const out = 'preview/双境漫游.mp4'
+    const out = journey ? 'preview/画境奇旅.mp4' : 'preview/双境漫游.mp4'
     execFileSync(ffmpeg.path, [
       '-v',
       'error',
@@ -243,4 +258,59 @@ try {
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()
+}
+
+// Replay the live camera track, then visit the two guardians and the three flowers.
+function journeyFrames(fps) {
+  const { game: g, canvas } = art
+  const j = g.journey
+  const overlay = (window.movieCanvas = document.createElement('canvas'))
+  const w = (overlay.width = canvas.width),
+    h = (overlay.height = canvas.height)
+  const c = overlay.getContext('2d', { alpha: false })
+  c.textAlign = 'center'
+  c.font = '500 ' + Math.round(h * 0.029) + 'px "Songti SC",serif'
+  c.letterSpacing = '4px'
+  const beats = [0, 5.8, 10.4, 16.2, 21.8, 28, 32, 36, 40, 43, 46, 49, 52]
+  const labels = [
+    '乘上羽蛇龙，越过太阳神殿。',
+    '跟随机关蜂鸟，俯瞰星城。',
+    '月影秘林　·　亨利·卢梭《梦》',
+    '红莲之岸　·　绯红莲',
+    '翡翠洞窟　·　夜光兰',
+    '蝶栖古树　·　金蝶花',
+    '星夜之城　·　画境奇旅'
+  ]
+  j.start()
+  window.storyFrame = frame => {
+    const t = (g.sound.at = frame / fps)
+    if (t === 28) j.mount('dragon')
+    if (t === 32) j.mount('bird')
+    if (t === 36) {
+      j.world(true)
+      g.buttons.add('KeyW')
+    }
+    for (let i = 1; i <= 3; i++) {
+      if (t === 37 + 3 * i) j.world(true, i)
+      if (t === 38 + 3 * i) g.action(undefined, true)
+    }
+    if (t === 49) {
+      if (g.forest.lit.size !== 3) throw new Error('Missing flowers')
+      j.mount('bird')
+    }
+    if (g.mount) j.orbit -= 0.093 / fps
+    if (t >= 40 && t < 49) art.player.yaw += 0.026 / fps
+    art.paintFrame(1 / fps)
+    c.drawImage(canvas, 0, 0)
+    c.fillStyle = '#020912'
+    c.fillRect(0, 0, w, h * 0.058)
+    c.fillRect(0, h * 0.915, w, h * 0.085)
+    const i = beats.findLastIndex(x => x <= t)
+    c.fillStyle = '#ffeec3'
+    c.fillText(i < 5 ? document.getElementById('subtitles').textContent : labels[i - 5], w / 2, h * 0.968)
+    c.globalAlpha = Math.max(0, 1 - Math.min(t - beats[i], beats[i + 1] - t) / 0.4)
+    c.fillStyle = '#020912'
+    c.fillRect(0, 0, w, h)
+    c.globalAlpha = 1
+  }
 }

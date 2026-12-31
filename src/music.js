@@ -22,6 +22,9 @@ const files = {
 const key = 'starfall.score.1'
 export const modes = { scene: '随景切换', list: '列表循环', one: '单曲循环' }
 export function setting(game) {
+  if (game.intro === 'film') return game.journey.age < 10.4 ? 2 : 1
+  if (game.mount) return 1
+  if (game.forest) return game.player.flying ? 1 : 3
   const p = game.player
   const place = locationOf(p.pos)
   if (game.blocks.active) return 3
@@ -88,7 +91,7 @@ export class Soundtrack {
     this.bus.connect(this.out)
     this.out.connect(output)
     if (ctx.startRendering) return
-    if (this.mode === 'scene') this.index = this.visits[this.scene()]
+    if (this.mode === 'scene' && !this.restart) this.index = this.visits[this.scene()]
     // The panel pauses the camera. Music, however, must continue to advance there.
     this.timer = setInterval(() => this.tick(), 150)
     this.tick()

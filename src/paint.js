@@ -1,21 +1,26 @@
 import * as T from 'three'
 import { vec, rgb, seeded, TAU } from './core.js'
 import skyURL from './art/sky.webp'
+import flowURL from './art/current.webp'
+import { paintRelief } from './impasto.js'
 import slateURL from './art/slate.webp'
 import friezeURL from './art/frieze.webp'
 import sunURL from './art/sun.webp'
 
 export async function loadPaint(renderer) {
   const loader = new T.TextureLoader()
-  const [sky, slate, frieze, sun] = await Promise.all(
-    [skyURL, slateURL, friezeURL, sunURL].map(url => loader.loadAsync(url))
+  const [sky, slate, frieze, sun, current] = await Promise.all(
+    [skyURL, slateURL, friezeURL, sunURL, flowURL].map(url => loader.loadAsync(url))
   )
   for (const tx of [sky, slate, frieze, sun]) {
     tx.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
     tx.wrapS = T.RepeatWrapping
   }
   slate.wrapT = T.RepeatWrapping
-  return { sky, slate, frieze, sun }
+  current.generateMipmaps = false
+  current.minFilter = T.LinearFilter
+  const relief = paintRelief(renderer, { sky, current })
+  return { sky, slate, frieze, sun, current, relief }
 }
 
 // Static light in a small volume. Hundreds of fires and gems cost one sample per fragment.

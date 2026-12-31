@@ -1,3 +1,4 @@
+import { Journey } from './journey.js'
 import * as T from 'three'
 import { Resolution } from './quality.js'
 import { Walker } from './core.js'
@@ -71,17 +72,27 @@ async function main() {
   const wonder = legends(app),
     constellations = starlight(app)
   app.winds = stellarWinds(app)
+  const journey = new Journey(app)
   function paintFrame(dt) {
     clock.value += dt
     play.update(dt)
-    app.fx.update(dt)
-    wonder(dt)
-    constellations(dt)
-    app.winds.update(dt)
+    if (!play.forest || play.mount) wonder(dt)
+    if (play.mount || play.intro) journey.camera()
     renderer.info.reset()
-    lake.draw(renderer, scene, camera, clock.value, app.lakeDirty)
+    if (play.forest) {
+      app.dragon.group.visible = play.mount === 'dragon'
+      app.hummingbird.group.visible = play.mount === 'bird'
+      play.forest.update(dt)
+      renderer.render(play.forest.scene, camera)
+    } else {
+      app.fx.update(dt)
+      constellations(dt)
+      if (!play.mount && !play.intro) app.winds.update(dt)
+      else app.winds.mesh.visible = camera.position.y > 31.5
+      lake.draw(renderer, scene, camera, clock.value, app.lakeDirty)
+      renderer.render(scene, camera)
+    }
     app.lakeDirty = false
-    renderer.render(scene, camera)
     if (app.picture) {
       canvas.toBlob(app.picture, 'image/png')
       app.picture = null
@@ -107,6 +118,7 @@ async function main() {
   if (debug && query.has('voxel')) startBlocks = query.get('voxel') === '1'
   play.style(startBlocks, true)
   if (debug) window.art = Object.assign(app, { paintFrame })
+  if (!debug || query.has('intro')) journey.first()
   paintFrame(0)
   if (!debug || !query.has('fixed')) requestAnimationFrame(frame)
   loading.classList.add('ready')

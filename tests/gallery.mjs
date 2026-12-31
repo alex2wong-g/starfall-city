@@ -66,6 +66,7 @@ try {
   assert((await stat(resolve(dirname(process.env.GALLERY_HTML || 'preview/index.html'), movie))).size > 4000000)
   await page.click('.play')
   await page.waitForFunction(() => document.body.dataset.ready === 'true')
+  await page.click('#bypass')
   await page.click('#voxel')
   await page.waitForSelector('#hud.block-mode')
   assert.deepEqual(errors, [])

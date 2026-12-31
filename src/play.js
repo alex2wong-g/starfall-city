@@ -144,6 +144,7 @@ export class Play {
     this.save()
   }
   rebuild() {
+    if (this.forest) return this.ui.notify('回到星城后可复原物件')
     const batch = this.history.at(-1)
     if (!batch) {
       this.ui.notify('还没有击碎的物件')
@@ -176,6 +177,10 @@ export class Play {
     this.save()
   }
   reset() {
+    if (this.app.forest) this.app.forest.lit.clear()
+    try {
+      localStorage.removeItem('starfall.lilies')
+    } catch {}
     this.teleport('bridge', true)
     this.blocks.clear()
     while (this.history.length) for (const b of this.history.pop()) this.setStone(b, true)
@@ -207,6 +212,8 @@ export class Play {
     this.save()
   }
   teleport(id, quiet = false) {
+    this.journey?.leave()
+    if (this.forest) this.journey.world(false)
     this.tour(false)
     const place = PLACES.find(p => p.id === id)
     if (!place) return
@@ -228,6 +235,8 @@ export class Play {
     this.app.lakeDirty = true
   }
   tour(start) {
+    if (start && this.forest) return this.journey.mount('bird')
+    if (start) this.journey?.leave()
     if (this.touring === start) return
     this.touring = start
     this.blocks.mesh.visible = !start
@@ -256,6 +265,7 @@ export class Play {
     this.updateCamera()
   }
   style(on = !this.app.voxels.on, initial = false) {
+    if (this.forest) return this.ui.notify('方块搭建在星夜之城开放')
     this.app.voxels.set(on)
     this.blocks.toggle(false)
     this.ui.style(on)
@@ -290,6 +300,7 @@ export class Play {
   trace(point = center) {
     const { camera } = this.app
     this.ray.setFromCamera(point, camera)
+    if (this.forest) return null
     const ray = this.ray.ray
     const hit = this.city.solids.ray(ray.origin, ray.direction, 18)
     return this.app.hummingbird?.trace(ray, hit?.d ?? 18) || hit
@@ -313,7 +324,25 @@ export class Play {
     return choice
   }
   action(point = center, interaction = false) {
-    if (this.overlay) return
+    if (this.overlay || this.mount || this.intro) return
+    if (this.forest) {
+      let i = this.forest.nearest()
+      if (!interaction) {
+        this.ray.setFromCamera(point, this.app.camera)
+        i = this.forest.seeds.findIndex(
+          s => this.ray.ray.distanceToPoint(s.p) < 1.95 && s.p.distanceTo(this.app.camera.position) < 19
+        )
+        if (i < 0 && this.forest.nearest() === 3) i = 3
+        if (i < 0) return
+      }
+      this.forest.activate(i)
+      this.ui.updateStats()
+      return
+    }
+    if (interaction && this.byDoor()) {
+      this.journey.world(true)
+      return
+    }
     const hit = this.trace(point)
     const near = this.nearest()
     if (interaction && near) {
@@ -335,6 +364,10 @@ export class Play {
       this.sound.ping(129, 0.45, 0.15, 0.061)
       this.ui.notify('试试星晶、陶罐、桥栏和遗迹石块', 2.4)
     }
+  }
+  byDoor() {
+    const p = this.player.pos
+    return !this.forest && Math.hypot(p.x, p.z - 62) < 8.5 && p.y < 6
   }
   clearMotion() {
     this.buttons.clear()
@@ -383,7 +416,12 @@ export class Play {
     window.addEventListener('keydown', e => {
       if (e.metaKey || e.altKey || e.isComposing) return
       if (e.ctrlKey && e.code !== 'ControlLeft' && e.code !== 'ControlRight' && e.code !== 'Space') return
-      if (e.code !== 'KeyV') this.sound.unlock()
+      if (e.code !== 'KeyV' && !(this.intro === 'title' && ['Enter', 'Space'].includes(e.code)))
+        this.sound.unlock()
+      if (this.journey?.key(e)) {
+        e.preventDefault()
+        return
+      }
       if (e.code === 'KeyV' || e.code === 'KeyN') {
         if (!e.repeat) {
           if (e.code === 'KeyV') ui.volume()
@@ -445,7 +483,7 @@ export class Play {
     })
     document.addEventListener('pointerlockerror', () => ui.notify('可直接拖动画面环顾四周'))
     const unlock = e => {
-      if (!e.target.closest?.('#volume, #mix-master')) this.sound.unlock()
+      if (!e.target.closest?.('#volume, #mix-master, #begin')) this.sound.unlock()
     }
     document.addEventListener('pointerdown', unlock, { capture: true })
     document.addEventListener('touchend', unlock, { capture: true, passive: true })
@@ -487,7 +525,10 @@ export class Play {
         dy = e.clientY - a.y
       if (!a.dragging && Math.hypot(dx, dy) < 4) return
       const rate = e.pointerType === 'touch' ? 0.0044 : 0.00335
-      p.look(dx * rate, dy * rate)
+      if (this.mount) {
+        this.journey.orbit -= dx * rate
+        this.journey.tilt = clamp(this.journey.tilt + dy * rate, -0.45, 0.58)
+      } else p.look(dx * rate, dy * rate)
       a.x = e.clientX
       a.y = e.clientY
       a.dragging = true
@@ -524,6 +565,10 @@ export class Play {
   }
   update(dt) {
     const { player: p, buttons: keys, app } = this
+    if (this.intro || this.mount) {
+      this.journey.advance(dt)
+      return
+    }
     if (this.touring) {
       this.tourTime += dt
       const view = route(this.tourTime)
@@ -549,20 +594,25 @@ export class Play {
       if (this.guideTime <= 0) {
         const at = this.trace(this.pointer)?.b
         this.hover(at && (at.reward || at.altar || at.built) && !this.blocks.active ? at : null)
-        this.near = this.nearest()
+        this.near = this.forest ? null : this.nearest()
         this.guideTime = 0.073
       }
-      for (const [i, g] of this.city.gates.entries()) {
-        if (g.collected || !p.flying || app.camera.position.distanceToSquared(g.p) > g.r * g.r) continue
-        const v = app.camera.position.clone().sub(g.p)
-        if (Math.abs(Math.sin(g.angle) * v.x + Math.cos(g.angle) * v.z) > 1.35) continue
-        this.setGate(i, true)
-        p.boost = 1.13
-        this.app.fx.debris.burst(g.p, 0x65ffe0, 51, 1.44, true)
-        this.ui.notify('穿过星环  ·  星屑 +6', 2.32)
-        this.sound.gate()
-        this.save()
-      }
+      if (!this.forest)
+        for (const [i, g] of this.city.gates.entries()) {
+          if (g.collected || !p.flying || app.camera.position.distanceToSquared(g.p) > g.r * g.r) continue
+          const v = app.camera.position.clone().sub(g.p)
+          if (Math.abs(Math.sin(g.angle) * v.x + Math.cos(g.angle) * v.z) > 1.35) continue
+          this.setGate(i, true)
+          p.boost = 1.13
+          this.app.fx.debris.burst(g.p, 0x65ffe0, 51, 1.44, true)
+          this.ui.notify('穿过星环  ·  星屑 +6', 2.32)
+          this.sound.gate()
+          this.save()
+        }
+    }
+    if (this.forest) {
+      this.ui.tick(dt)
+      return
     }
     if (!this.overlay) this.sound.travel()
     this.blocks.preview(this.pointer)

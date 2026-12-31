@@ -2,6 +2,7 @@ import * as T from 'three'
 import { TAU, clamp, damp, vec, wrap } from './core.js'
 
 // A hammered bronze hummingbird. Coordinates are joint-local, with +Z toward the bill.
+const unitScale = vec(2.15, 2.15, 2.15)
 const Cu = 0xbc6c3e,
   bronze = 0x88422c,
   gold = 0xffbd50,
@@ -275,7 +276,7 @@ export function clockwork({ scene, mat, city, game, camera }, puppet) {
   function update(dt) {
     time += dt
     state.hold = Math.max(0, state.hold - dt)
-    if (!shrine.awake) {
+    if ((!shrine.awake && !game.intro) || game.forest) {
       state.angle = start
       state.lift = state.hold = 0
     } else if (state.hold > 0) {
@@ -294,13 +295,18 @@ export function clockwork({ scene, mat, city, game, camera }, puppet) {
       1.91 + L * (1.36 + 0.69 * Math.sin(time * 2.21)),
       z + Math.cos(a) * radius
     )
-    machine.group.visible = camera.position.distanceToSquared(p) < 77 * 77
+    const riding = game.mount === 'bird'
+    if (riding) p.copy(game.journey.bird)
+    machine.group.visible = riding || game.intro || camera.position.distanceToSquared(p) < 77 * 77
     phase += dt * (1.39 + L * 25.2)
     if (!machine.group.visible) return
-    const yaw = a - half - 0.48 * (1 - L) + 0.13 * Math.sin(time * 1.57)
+    const yaw = riding
+      ? Math.atan2(game.journey.heading.x, game.journey.heading.z)
+      : a - half - 0.48 * (1 - L) + 0.13 * Math.sin(time * 1.57)
     base
       .makeRotationFromEuler(e.set(-0.014 - 0.074 * Math.sin(time * 1.3), yaw, L * 0.17, 'YXZ'))
       .setPosition(p)
+    if (riding) base.scale(unitScale)
     machine.pose(0, base)
     pose(
       1,
@@ -311,7 +317,7 @@ export function clockwork({ scene, mat, city, game, camera }, puppet) {
       0.24 * Math.sin(time * 1.84),
       -0.11 * Math.sin(time * 1.17)
     )
-    const wave = Math.sin(phase) * (0.12 + 0.79 * L)
+    const wave = riding ? Math.sin(game.journey.age * 8.3) * 0.83 : Math.sin(phase) * (0.12 + 0.79 * L)
     for (const [i, s] of LR.entries()) {
       pose(2 + i, s * 0.465, 0.064, -0.024, 0, s * half, s * time * (0.67 + L * 4.7))
       pose(4 + i, s * 0.334, 0.189, -0.084, 0.189 + wave * 0.36, s * (1.09 - L * 0.84), s * (0.638 + wave))
@@ -337,6 +343,7 @@ export function clockwork({ scene, mat, city, game, camera }, puppet) {
     return d < limit ? { b: shrine.perch, p, d } : null
   }
   return {
+    group: machine.group,
     state,
     update,
     trace,

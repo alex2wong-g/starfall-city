@@ -50,7 +50,7 @@ if (online) {
     '<meta property="og:image" content="' + new URL('cover.jpg', base).href + '">',
     '<meta name="twitter:card" content="summary_large_image">',
     ...assets
-      .filter(f => f.path.endsWith('.webp'))
+      .filter(f => f.path.endsWith('.webp') && !basename(f.path).startsWith('portal-'))
       .map(
         f => '<link rel="preload" as="image" crossorigin="anonymous" href="./assets/' + basename(f.path) + '">'
       )

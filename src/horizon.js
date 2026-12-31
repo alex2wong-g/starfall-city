@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { movingPaint } from './impasto.js'
 import { TAU, vec, seeded, SEA, rgb } from './core.js'
 
 // Sample the sky in angular space, with a different strip at the antipode to leave only one crescent.
@@ -9,7 +10,15 @@ export function makeSky(scene, tex, clock, festival, blocky) {
       side: T.BackSide,
       depthWrite: false,
       depthTest: true,
-      uniforms: { paint: { value: tex.sky }, clock, festival, blocky },
+      uniforms: {
+        paint: { value: tex.sky },
+        currents: { value: tex.current },
+        relief: { value: tex.relief.texture },
+        flowTime: clock,
+        clock,
+        festival,
+        blocky
+      },
       vertexShader: `
     varying vec3 ray;
     void main(){
@@ -22,14 +31,11 @@ export function makeSky(scene, tex, clock, festival, blocky) {
     uniform bool blocky;
     varying vec3 ray;
     const float PI=3.141592653589793;
-    vec3 sampleSky(vec2 uv){
-      if(blocky) return textureLod(paint,uv,1.97).rgb;
-      return texture2D(paint,uv).rgb;
-    }
+    ${movingPaint}
     vec3 skyPaint(float a,float v){
       float l=abs(a);
       float x=.5+a/2.16;
-      vec3 front=sampleSky(vec2(clamp(x,.001,.999),v)).rgb;
+      vec3 front=l<1.08?sampleSky(vec2(clamp(x,.001,.999),v)):vec3(0.);
       if(l<=.925)return front;
       float s=a<0.?a+2.*PI:a;
       // Give the back of the dome a continuous derivative at the antimeridian.
@@ -38,9 +44,9 @@ export function makeSky(scene, tex, clock, festival, blocky) {
       float u3=.612-(s-3.87)*.411;
       float vy=.5+(v-.5)*(.88+.054*cos(s*4.))+.061*sin(s*4.);
       float edge=s+.049*sin(11.*v+5.*s);
-      vec3 east=sampleSky(vec2(clamp(u1,.002,.632),clamp(vy+.044,.002,.998))).rgb;
-      vec3 south=sampleSky(vec2(clamp(u2,.002,.632),clamp(vy,.002,.998))).rgb;
-      vec3 west=sampleSky(vec2(clamp(u3,.002,.632),clamp(vy-.045,.002,.998))).rgb;
+      vec3 east=edge<2.50?sampleSky(vec2(clamp(u1,.002,.632),clamp(vy+.044,.002,.998))):vec3(0.);
+      vec3 south=edge>2.22&&edge<4.03?sampleSky(vec2(clamp(u2,.002,.632),clamp(vy,.002,.998))):vec3(0.);
+      vec3 west=edge>3.76?sampleSky(vec2(clamp(u3,.002,.632),clamp(vy-.045,.002,.998))):vec3(0.);
       vec3 other=mix(east,south,smoothstep(2.23,2.49,edge));
       other=mix(other,west,smoothstep(3.77,4.02,edge));
       other=mix(other,other*vec3(.86,.99,1.13),.65-.35*cos(s*3.));
@@ -57,9 +63,9 @@ export function makeSky(scene, tex, clock, festival, blocky) {
       }
       float vv=(elev+.04)/.99;
       float v=clamp(vv,.001,.999);
-      vec3 col=skyPaint(a,v);
+      vec3 col=elev<.944?skyPaint(a,v):vec3(0.);
       // A painted whirlpool over the zenith avoids a pinched projection at the pole.
-      vec3 pole=sampleSky(vec2(.36,.412)+r.xz*vec2(.32,.768)).rgb;
+      vec3 pole=elev>.714?sampleSky(vec2(.36,.412)+r.xz*vec2(.32,.768)):vec3(0.);
       col=mix(col,pole,smoothstep(.715,.943,elev));
       col=pow(col,vec3(1.16,1.18,1.26))*vec3(.91,.98,.96);
       col*=1.-.118*smoothstep(.34,.88,elev);
@@ -154,6 +160,7 @@ export function makeSky(scene, tex, clock, festival, blocky) {
   }
   let hills
   return {
+    relief: tex.relief,
     switch(on) {
       if (on && !hills) {
         hills = mountainBlocks(profiles)

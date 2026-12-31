@@ -77,7 +77,7 @@ export class Blocks {
     scene.add(this.outline)
   }
   get enabled() {
-    return this.game.app.voxels.on
+    return !this.game.forest && this.game.app.voxels.on
   }
   choose(slot) {
     if (!this.enabled || !materials[slot]) return
@@ -139,7 +139,7 @@ export class Blocks {
   }
   place(point) {
     const g = this.game
-    if (!this.enabled || g.touring || g.overlay) return
+    if (!this.enabled || g.touring || g.overlay || g.mount || g.intro) return
     if (this.items.length >= CAP) {
       g.ui.notify('已放置 512 块，拆下一块再继续')
       return

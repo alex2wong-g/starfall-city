@@ -60,7 +60,9 @@ export async function record(page, file, duration, fps, title) {
           for (let i = 0; i < fps; i++) {
             if (window.storyFrame) window.storyFrame(j * fps + i)
             else art.paintFrame(i + j ? 1 / fps : 0)
-            await window.pushFrame(art.canvas.toDataURL('image/jpeg', 0.966).split(',')[1])
+            await window.pushFrame(
+              (window.movieCanvas || art.canvas).toDataURL('image/jpeg', 0.966).split(',')[1]
+            )
           }
         },
         { fps, j }

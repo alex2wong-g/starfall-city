@@ -39,7 +39,7 @@ function puppet(scene, mat, make) {
     }
   }
 }
-function featherSerpent(scene, mat) {
+function featherSerpent(scene, mat, app) {
   const count = 41
   const snake = puppet(scene, mat, joint => {
     joint(b => {
@@ -128,10 +128,12 @@ function featherSerpent(scene, mat) {
     dir = vec(),
     right = vec(),
     normal = vec()
+  const dragon = (app.dragon = { group: snake.group, position: vec(), direction: vec() })
   let time = 0
   function path(s, v) {
     const phase = (((s / length) % 1) + 1) % 1
     spline.getPointAt(phase, v)
+    if (app.game.forest) v.y += 18
     v.y += Math.sin(phase * TAU * 7 - time * 1.44) * 1.52
     v.x += Math.sin(phase * TAU * 6 - time * 1.04) * 1.46
     return v
@@ -142,6 +144,7 @@ function featherSerpent(scene, mat) {
       time = 0
       return
     }
+    if (app.game.mount === 'dragon' || app.game.intro) time = Math.max(3, time)
     time += dt
     let distance = time * 10.5
     for (let i = 0; i < count; i++) {
@@ -149,6 +152,11 @@ function featherSerpent(scene, mat) {
       path(distance, p)
       path(distance + 0.23, next)
       dir.subVectors(next, p).normalize()
+      if (i === 0) {
+        dragon.position.copy(p)
+        path(distance + 5, next)
+        dragon.direction.subVectors(next, p).normalize()
+      }
       right.crossVectors(up, dir).normalize()
       normal.crossVectors(dir, right)
       const scale = s * (i === 0 ? 1.28 : Math.max(0.16, 1.02 - (i / count) ** 1.65 * 0.93))
@@ -218,7 +226,7 @@ function hummingbirds(scene, mat) {
 export function legends(app) {
   const { scene, mat, city, game } = app
   app.hummingbird = clockwork(app, puppet)
-  const serpent = featherSerpent(scene, mat)
+  const serpent = featherSerpent(scene, mat, app)
   const birds = hummingbirds(scene, mat)
   let time = 0,
     solar = 0
@@ -255,8 +263,11 @@ export function legends(app) {
   rings.group.visible = starGems.group.visible = true
   return dt => {
     time += dt
-    serpent(dt, game.woken.has('wind'))
-    birds(dt, game.woken.has('bird'))
+    serpent(
+      game.mount === 'dragon' ? dt * game.journey.speed : dt,
+      game.woken.has('wind') || game.intro || game.mount === 'dragon'
+    )
+    birds(dt, game.woken.has('bird') || game.intro)
     app.hummingbird.update(dt)
     for (const [i, a] of city.altars.entries()) {
       const { x, y, z } = a.center
@@ -275,7 +286,7 @@ export function legends(app) {
     starGems.commit()
     rings.commit()
     const { x, y, z } = wheel.p
-    if (game.woken.has('sun')) solar += dt
+    if (game.woken.has('sun') || game.intro) solar += dt
     else solar = 0
     const lift = solar ? (0.65 + 0.31 * Math.sin(solar * 2)) * Math.min(1, solar) : 0
     for (const [i, part] of wheel.parts.entries()) {

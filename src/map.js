@@ -82,6 +82,8 @@ export function chart(game) {
 }
 export function instructions() {
   const groups = [
+    ['J', '选择画境或重看序章'],
+    ['G / K', '骑乘羽蛇龙或蜂鸟'],
     ['W A S D', '前后左右移动'],
     ['拖动 / 方向键', '环顾四周'],
     ['Shift', '疾跑或加速飞行'],
@@ -103,7 +105,7 @@ export function instructions() {
     ['右键 / Z', '在方块模式下搭建'],
     ['Esc', '退出点击搭建']
   ]
-  return `<p class="intro">沿石桥走向太阳神殿，或飞过湖面，寻找五座沉睡的图腾。唤醒它们，让星雨落满全城。</p>
+  return `<p class="intro">点「画境与坐骑」召来羽蛇龙与机关蜂鸟，或前往卢梭《梦》启发的月影秘林。星城的月影之门也能通往森林。</p>
     <div class="instructions">${groups.map(([key, action]) => `<div>${keycap(key)}<span>${action}</span></div>`).join('')}</div>
     <p class="touch-help">左手拖动摇杆移动，右手拖动画面转向。点按星晶、陶罐与桥栏可以击碎它们。靠近图腾后点按手掌，或直接触摸雕像。点右上角的方块图标切换画风。选好材料后点「搭建」，轻触石面即可放置，点「完成」后可拆除。</p>
     <p class="hint">击碎星晶、陶罐、桥栏和遗迹石块可以收集星屑。图腾、神殿主体和道路会保留。复原物件时会归还相应星屑。方块模式最多可搭建 512 块，两种画风共享你的作品。</p>

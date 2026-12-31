@@ -22,3 +22,9 @@ Keep horizontal rows straight, continuous, without margins, fill entire square. 
 ## art/sun.png
 
 Use case: stylized-concept. Create a single meticulous artifact texture for the face of a low-relief circular sculpture in a fantasy game of oil paintings. Straight-on orthographic, square. A perfectly circular rendition of an Aztec sun stone calendar in gold and turquoise, isolated on flat deep navy. Fill as much of the canvas as possible. The round outer edge touches each side at the exact midpoint, no cropping. No points outside the circle, no perspective. In the middle a big magnificent Aztec geometric sun deity face with large squared fangs, tongue as an arrow, gold brows, glowing yellow eyes and elaborate circular earrings, mosaic blue-green jade. Around it a few well defined concentric relief rings displaying monumental rhythmic geometric step patterns, triangular solar rays and glyphs of eagle, water, jaguar and stars. Outer ring of gilded geometric arrows, obsidian grooves and very small refined cinnabar accents. Dramatic balanced symmetry. Most of the disk is glowing antique gold highlighted with touches of brilliant pale yellow, surrounded by deep blue-green jade stone and inky shadows emphasizing the bas relief. Radiant and ancient. Detailed tactile painterly brushstrokes, rich color and hand-painted highlights as if painted in impasto by Vincent van Gogh, high-end fantasy game item illustration. No words, no letters, no writing, no logos, no watermarks, no floor, no cast shadow beyond the circle.
+
+## 星空笔触和秘林
+
+`node tools/sky-flow.mjs` 从现有天空的局部梯度生成 490 × 204 的无损流向图 `current.webp`。运行时保留原始色彩贴图，在 GPU 上一次性烘焙单通道笔触明暗细节。桌面宽 4096、触控和小纹理设备宽 2048，含多级纹理分别约 8.9 和 2.2 MiB。着色器以两个错相的采样周期沿笔触方向平流。湖面倒影复用同一份绘画和时钟。
+
+月影秘林的灵感来自亨利·卢梭《梦》中层叠的阔叶和月色。树木、花、叶、晶洞和蝴蝶都由 `src/forest.js` 在首次进入时构建。`portal-grove.webp` 和 `portal-lake.webp` 是两个游戏场景的截图缩略图，仅用于画境菜单。

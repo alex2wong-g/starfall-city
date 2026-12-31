@@ -2358,3 +2358,335 @@ kbd {
     animation: none;
   }
 }
+
+/* The prologue keeps the same live camera and canvas as the journey. */
+#hud.watching,
+#hud.riding,
+.touring #journey,
+.in-forest #palette,
+.in-forest #voxel,
+.in-forest #vault .wealth {
+  display: none !important;
+}
+#journey,
+#saddle,
+#skip,
+#begin,
+#bypass,
+.ride-links button,
+.return-city,
+.grove-links button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  background: #07192dcc;
+  color: var(--gold);
+  border: 1px solid #ffe4a363;
+  border-radius: 32px;
+  padding: 10px 17px;
+  letter-spacing: 0.09em;
+  font-size: 14px;
+  backdrop-filter: blur(10px);
+}
+#journey {
+  position: absolute;
+  left: var(--edge);
+  top: calc(var(--top) + 73px);
+  font-size: 13px;
+  padding: 8px 14px;
+}
+#journey:hover,
+#saddle button:hover,
+#skip:hover,
+.ride-links button:hover,
+.return-city:hover,
+.grove-links button:hover {
+  color: var(--jade);
+  border-color: var(--jade);
+}
+#prologue[hidden],
+#saddle[hidden] {
+  display: none;
+}
+#fade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #020b19;
+  opacity: 0;
+  z-index: 24;
+}
+#prologue {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  align-items: end;
+  z-index: 20;
+  background: linear-gradient(0deg, #010a17ef, #04153029 70%, transparent);
+  text-shadow: 0 2px 15px #010917;
+}
+#opening-copy {
+  display: grid;
+  justify-items: center;
+  margin-bottom: 8vh;
+}
+#opening-copy .seal {
+  width: 70px;
+  margin-bottom: 20px;
+}
+#opening-copy small {
+  font-size: 14px;
+  letter-spacing: 0.39em;
+  color: #ffe5a5;
+}
+#opening-copy h2 {
+  font-size: clamp(40px, 5.6vw, 84px);
+  letter-spacing: 0.22em;
+  padding-left: 0.22em;
+  margin: 17px 0 36px;
+  line-height: 1.25;
+}
+#begin {
+  font-size: 16px;
+  border-color: var(--gold);
+  padding: 14px 27px;
+  color: #0a2638;
+  background: linear-gradient(130deg, #ffebbb, #e2aa52);
+  box-shadow: 0 6px 38px #ffda721f;
+}
+#begin span {
+  font-size: 12px;
+  padding-left: 8px;
+  border-left: 1px solid #86622e77;
+}
+#begin:hover {
+  filter: brightness(1.12);
+}
+#bypass {
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+  margin-top: 10px;
+  font-size: 13px;
+  color: #ffecbd;
+}
+#prologue.roll {
+  background: linear-gradient(0deg, #020812 6%, #030a17ad 6.2%, transparent 27%, transparent 86%, #020812 94%);
+}
+#prologue.roll #opening-copy,
+#prologue:not(.roll) #skip {
+  display: none;
+}
+#skip {
+  position: absolute;
+  top: var(--top);
+  right: var(--edge);
+  font-size: 13px;
+}
+#subtitles {
+  position: absolute;
+  bottom: 10%;
+  text-align: center;
+  padding: 0 20px;
+  letter-spacing: 0.16em;
+  font: 500 clamp(15px, 1.56vw, 24px)/1.6 var(--serif);
+}
+#film-time {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  transform-origin: left;
+  transform: scaleX(0);
+  background: var(--gold);
+}
+#saddle {
+  position: absolute;
+  left: 50%;
+  bottom: calc(26px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  white-space: nowrap;
+}
+#saddle strong {
+  font-family: var(--serif);
+  padding: 0 12px 0 5px;
+}
+#saddle button {
+  color: white;
+  font-size: 13px;
+  padding: 8px 12px;
+  background: #b4e4dd1a;
+  border-radius: 30px;
+}
+#panel.dialog-journey,
+.in-forest ~ #panel.dialog-map {
+  width: min(624px, 94vw);
+}
+.portals,
+.ride-links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 13px;
+}
+.portals button {
+  border: 1px solid #ffdf9387;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 23px 20px;
+  color: white;
+  align-items: start;
+  justify-content: flex-end;
+  position: relative;
+  overflow: hidden;
+  min-height: 158px;
+  background-size: cover;
+  background-position: center;
+  text-shadow: 0 2px 8px #021126;
+}
+.portals .lake-card {
+  background-color: #103960;
+}
+.portals .grove-card {
+  background-color: #145443;
+}
+.portals button:hover {
+  border-color: var(--jade);
+  transform: translateY(-2px);
+}
+.portals small {
+  color: #ffdf97;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+}
+.portals b {
+  font: 600 25px var(--serif);
+  margin: 7px 0 14px;
+  letter-spacing: 0.15em;
+}
+.portals span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+}
+.journey-text {
+  font-size: 13px;
+  color: #cadee6;
+  line-height: 1.9;
+  margin: 19px 0;
+}
+.ride-links button {
+  border-radius: 10px;
+  padding: 15px 7px;
+  color: var(--jade);
+  border-color: #abeed44d;
+}
+.ride-links small {
+  color: #f5c983;
+}
+.return-city {
+  margin: 15px auto 0;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+}
+.grove-links {
+  display: grid;
+  gap: 7px;
+}
+.grove-links button {
+  border-radius: 9px;
+  justify-content: start;
+}
+.grove-links small {
+  margin-left: auto;
+  color: var(--jade);
+}
+@media (max-width: 730px), (pointer: coarse) {
+  #journey {
+    top: calc(var(--top) + 99px);
+    padding: 7px 10px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  #song-caption {
+    display: none;
+  }
+  #saddle {
+    gap: 5px;
+    padding: 7px 9px;
+    font-size: 13px;
+  }
+  #saddle button {
+    padding: 7px 8px;
+  }
+  #saddle strong {
+    padding: 0 4px;
+  }
+  .portals button {
+    padding: 14px 10px;
+    min-height: 143px;
+  }
+  .portals b {
+    font-size: 18px;
+  }
+  .portals span,
+  .portals small {
+    font-size: 11px;
+    letter-spacing: 0;
+    gap: 3px;
+  }
+  .ride-links button {
+    font-size: 13px;
+    letter-spacing: 0;
+    gap: 4px;
+  }
+  .ride-links small {
+    display: none;
+  }
+  .ride-links,
+  .portals {
+    gap: 8px;
+  }
+  #panel.dialog-journey {
+    padding: 15px;
+  }
+}
+@media (max-height: 550px) {
+  #opening-copy {
+    margin-bottom: 5vh;
+  }
+  #opening-copy .seal {
+    width: 44px;
+    margin-bottom: 8px;
+  }
+  #opening-copy h2 {
+    margin: 10px 0 16px;
+    font-size: 38px;
+  }
+  .portals button {
+    min-height: 95px;
+    padding: 12px 18px;
+  }
+  .portals b {
+    margin: 4px 0 8px;
+  }
+  .journey-text {
+    margin: 9px 0;
+  }
+  .dialog-journey .dialog-top {
+    margin-bottom: 9px;
+  }
+  .return-city {
+    margin-top: 7px;
+  }
+  .ride-links button {
+    padding: 10px;
+  }
+}

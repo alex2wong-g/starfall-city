@@ -53,7 +53,7 @@ try {
     assert.equal(file.status, 200)
     assert(file.bytes > 0)
   }
-  assert.equal(report.resources.filter(f => f.url.endsWith('.webp')).length, 4)
+  assert.equal(report.resources.filter(f => f.url.endsWith('.webp')).length, 5)
   assert.equal(report.resources.filter(f => f.url.endsWith('.js')).length, 1)
   assert.equal(report.resources.filter(f => f.url.endsWith('.mp3')).length, 0)
   const snap = async name => {
@@ -62,6 +62,9 @@ try {
     ).stats()
     for (const channel of stats.channels.slice(0, 3)) assert(channel.stdev > 25)
   }
+  await snap('prologue')
+  await page.click('#bypass')
+  await page.waitForTimeout(880)
   await snap('oil')
   await page.click('#music')
   await page.locator('.dialog-music.has-music').waitFor({ timeout: 60000 })
@@ -106,7 +109,7 @@ try {
       await retry.locator('body[data-ready=network] #retry').waitFor()
       await retry.unroute(glob)
       await retry.click('#retry')
-      await retry.locator('body[data-ready=true] #hud').waitFor({ timeout: 60000 })
+      await retry.locator('body[data-ready=true] #begin').waitFor({ timeout: 60000 })
       console.log('✓ Recovery after interrupted request', glob)
     }
     await retry.close()
