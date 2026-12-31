@@ -156,8 +156,7 @@ export class Blocks {
     const b = this.add(...s, this.slot)
     g.hover(null)
     g.app.fx.debris.burst(vec(b.x, b.y, b.z), b.color, 10, 0.51)
-    g.sound.noise(290, 111, 0.19, 0.41)
-    g.sound.ping(174 + this.slot * 36, 0.59, 0.15, 0.105)
+    g.sound.place(this.slot, g.sound.pan(b))
     g.save()
   }
   add(x, y, z, slot) {
@@ -209,7 +208,7 @@ export class Blocks {
     g.dirtyShadow = true
     if (point) {
       g.app.fx.debris.burst(point, b.color, 29, 1.01)
-      g.sound.shatter(b)
+      g.sound.shatter(b, g.sound.pan(b))
       g.save()
     }
   }

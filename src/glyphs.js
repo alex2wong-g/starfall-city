@@ -1,4 +1,10 @@
 const paths = {
+  music:
+    '<path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="5.8" cy="17.8" rx="3.2" ry="2.65"/><ellipse cx="16.8" cy="15.8" rx="3.2" ry="2.65"/>',
+  play: '<path d="M7 4.3 20 12 7 19.7z" fill="currentColor"/>',
+  pause: '<path d="M8 5v14m8-14v14" stroke-width="3.4"/>',
+  prev: '<path d="M5 5v14m14-14L8 12l11 7z" fill="currentColor"/>',
+  next: '<path d="M19 5v14M5 5l11 7-11 7z" fill="currentColor"/>',
   cube: '<path d="M12 1.8 21 6.7v10.6l-9 4.9-9-4.9V6.7ZM3 6.7l9 5 9-5M12 11.7v10.5"/><path fill="currentColor" fill-opacity=".3" stroke="none" d="m12 2 9 4.8-9 5-9-5Z"/>',
   brush: '<path d="M8 14C11 8 18 2 21 3c1 3-6 11-11 13M7.5 13.5c-5 0-3 5-5 7 5 1 9 0 8-5Z"/>',
   map: '<path d="M2.5 5.2 9 2.8l6 2.4 6.5-2.4v16L15 21.2l-6-2.4-6.5 2.4zM9 3v15.7m6-13.5v15.6"/>',

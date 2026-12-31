@@ -3,6 +3,8 @@ import { materials } from './blocks.js'
 import { DURATION } from './voyage.js'
 import { chart, instructions } from './map.js'
 import { icon, keycap as key, seal, tool } from './glyphs.js'
+import { musicPanel, wireMusic } from './player-ui.js'
+import { tracks } from './tracks.js'
 const $ = id => document.getElementById(id)
 const show = (el, v) => el.classList.toggle('visible', v)
 function set(el, s) {
@@ -48,8 +50,9 @@ function intro() {
   ${compass()}
   <nav id="tools" aria-label="漫游工具">
     <button id="voxel" class="tool round"></button>
-    ${tool('map', '世界地图  M')}${tool('volume', '关闭音效  V', 'sound')}${tool('expand', '全屏显示')}${tool('help', '操作指南  ?')}
+    ${tool('map', '世界地图  M')}${tool('music', '星夜原声  N')}${tool('volume', '全部静音  V', 'sound')}${tool('expand', '全屏显示')}${tool('help', '操作指南  ?')}
   </nav>
+  <div id="song-caption" aria-hidden="true">${icon('music', 14)}<span></span></div>
   <div id="aim" aria-hidden="true"><i></i></div>
   <div id="prompts">
     <div id="success" role="status"><strong></strong><span></span></div>
@@ -109,6 +112,7 @@ export class UI {
     button('map', () => this.panel('map'))
     button('vault', () => this.panel('map'))
     button('help', () => this.panel('help'))
+    button('music', () => this.panel('music'))
     button('volume', () => this.volume())
     button('expand', () => this.fullscreen())
     button('mode', () => game.fly())
@@ -213,7 +217,7 @@ export class UI {
   syncVolume() {
     const enabled = this.game.sound.enabled
     $('volume').innerHTML = icon(enabled ? 'sound' : 'muted', 21)
-    this.tool('volume', enabled ? '关闭音效  V' : '开启音效  V')
+    this.tool('volume', enabled ? '全部静音  V' : '恢复声音  V')
     $('volume').setAttribute('aria-pressed', String(enabled))
   }
   tool(id, txt) {
@@ -223,7 +227,7 @@ export class UI {
   volume() {
     this.game.sound.toggle()
     this.syncVolume()
-    this.notify(this.game.sound.enabled ? '音效已开启' : '音效已关闭', 1.3)
+    if (!this.game.overlay) this.notify(this.game.sound.enabled ? '声音已开启' : '已静音', 1.3)
   }
   hide(hide) {
     this.game.hide = hide
@@ -269,21 +273,28 @@ export class UI {
     g.overlay = type
     g.clearMotion()
     g.hover(null)
-    const name = type === 'map' ? '星城地图' : type === 'help' ? '漫游指南' : '重置世界'
+    this.disposeMusic?.()
+    const name = { map: '星城地图', help: '漫游指南', music: '星夜原声', reset: '重置世界' }[type]
     const content =
       type === 'map'
         ? chart(g)
         : type === 'help'
           ? instructions()
-          : `<p class="intro">所有图腾将重新入眠，星屑与星环进度将清零，击碎的物件会回到原位。你搭建的方块也会清除。</p>
+          : type === 'music'
+            ? musicPanel(g.sound)
+            : `<p class="intro">所有图腾将重新入眠，星屑与星环进度将清零，击碎的物件会回到原位。你搭建的方块也会清除。</p>
       <div class="full-actions"><button data-command="back">取消</button><button data-command="confirm">确认重置</button></div>`
     this.dialog.className = 'dialog-' + type
-    this.dialog.innerHTML = `<div class="dialog-top">${seal()}<h2 id="panel-title">${name}</h2><span></span>
+    this.dialog.innerHTML = `<div class="dialog-top">${seal()}<h2 id="panel-title" ${type === 'music' ? 'tabindex="-1" autofocus' : ''}>${name}</h2><span></span>
+      ${type === 'music' ? '<button id="mix-master"></button>' : ''}
       <button class="round close" data-command="close" aria-label="关闭">${icon('close', 19)}</button></div>${content}`
+    if (type === 'music') this.disposeMusic = wireMusic(this)
     if (!this.dialog.open) this.dialog.showModal()
     this.dialog.scrollTop = 0
   }
   close() {
+    this.disposeMusic?.()
+    this.disposeMusic = null
     if (this.dialog.open) this.dialog.close()
     this.game.overlay = ''
     this.game.clearMotion()
@@ -346,6 +357,19 @@ export class UI {
     if (this.noticeTime <= 0) show($('notice'), false)
     if (this.ceremony <= 0) show($('success'), false)
     if (g.hide) return
+    const music = g.sound.music
+    const playing = !!music.playing
+    if (this.wasPlaying !== playing) {
+      $('music').classList.toggle('playing', playing)
+      this.wasPlaying = playing
+    }
+    if (playing && this.lastSong !== music.index) {
+      const track = tracks[music.index]
+      set($('song-caption').lastElementChild, track.title + ' · ' + track.name)
+      this.lastSong = music.index
+      this.songUntil = g.app.clock.value + 3.8
+    }
+    show($('song-caption'), playing && g.app.clock.value < this.songUntil)
     if (g.touring) $('tour-end').style.setProperty('--end', ((g.tourTime / DURATION) * 100).toFixed(2) + '%')
     const act = $('act'),
       a = g.near

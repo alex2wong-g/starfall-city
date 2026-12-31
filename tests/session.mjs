@@ -1,4 +1,4 @@
-import { chromium } from 'playwright'
+import { chromium, webkit } from 'playwright'
 import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { resolve } from 'node:path'
@@ -16,13 +16,16 @@ export async function session(width = 1440, height = 900, mobile = false, params
       }
     }
   }
-  const browser = await chromium.launch({
-    executablePath: binary,
-    args:
-      process.platform === 'darwin'
-        ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']
-        : ['--enable-unsafe-swiftshader']
-  })
+  const browser =
+    process.env.TEST_BROWSER === 'webkit'
+      ? await webkit.launch()
+      : await chromium.launch({
+          executablePath: binary,
+          args:
+            process.platform === 'darwin'
+              ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']
+              : ['--enable-unsafe-swiftshader']
+        })
   const page = await browser.newPage({
     viewport: { width, height },
     hasTouch: mobile,
@@ -39,7 +42,11 @@ export async function session(width = 1440, height = 900, mobile = false, params
     if (m.type() === 'error') errors.push(m.text())
   })
   const address = process.env.APP_URL || pathToFileURL(resolve('dist/星夜之城.html')).href
-  if (address.startsWith('file:')) await page.context().setOffline(true)
+  if (address.startsWith('file:')) {
+    // WebKit's offline switch also blocks file: navigations. Deny HTTP(S) there.
+    if (process.env.TEST_BROWSER === 'webkit') await page.route(/^https?:/, route => route.abort())
+    else await page.context().setOffline(true)
+  }
   try {
     const response = await page.goto(params === null ? address : address + '?debug=1' + params, {
       waitUntil: 'domcontentloaded',

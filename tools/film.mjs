@@ -20,26 +20,42 @@ const { page, browser, errors } = await session(
 )
 try {
   await page.evaluate(
-    ({ seconds, fps }) => {
+    async ({ seconds, fps }) => {
       const { player: p, game: g, ui, camera } = art
       ui.hide(true)
       g.sound.enabled = true
       // Render the game's own effects on the same deterministic timeline as the images.
-      const audio = new OfflineAudioContext(1, 44100 * seconds, 44100)
+      const audio = new OfflineAudioContext(2, 44100 * seconds, 44100)
       g.sound.connect(audio)
-      let time = 0
-      for (const name of ['ping', 'noise']) {
-        const original = g.sound[name].bind(g.sound)
-        g.sound[name] = (a, b, duration, vol, delay = 0, ...etc) =>
-          original(a, b, duration, vol, delay + time, ...etc)
+      // The 32-second edit condenses a walk, a building session and a flight.
+      // Route the three excerpts through the same gain, ducking and limiter as the game.
+      for (const [index, offset, start, end] of [
+        [0, 33.4, 0, 7.7],
+        [6, 40, 6.45, 17.9],
+        [2, 31, 16.65, 32]
+      ]) {
+        const node = audio.createBufferSource(),
+          volume = audio.createGain()
+        node.buffer = await g.sound.music.decode(index)
+        node.connect(volume).connect(g.sound.music.bus)
+        volume.gain.setValueAtTime(0, start)
+        volume.gain.linearRampToValueAtTime(1, start + (start ? 1.25 : 0.23))
+        volume.gain.setValueAtTime(1, end - 1.25)
+        volume.gain.linearRampToValueAtTime(0, end)
+        node.start(start, offset, end - start)
       }
       window.pcm = async () => {
-        const data = (await audio.startRendering()).getChannelData(0)
+        const master = await audio.startRendering()
+        const left = master.getChannelData(0),
+          right = master.getChannelData(1)
         let peak = 0
-        for (const sample of data) peak = Math.max(peak, Math.abs(sample))
+        for (let i = 0; i < left.length; i++) peak = Math.max(peak, Math.abs(left[i]), Math.abs(right[i]))
         if (peak < 0.005) throw new Error('Empty sound output')
-        const pcm = new Int16Array(data.length)
-        for (let i = 0; i < pcm.length; i++) pcm[i] = Math.round((data[i] * 29490) / peak)
+        const pcm = new Int16Array(left.length * 2)
+        for (let i = 0; i < left.length; i++) {
+          pcm[2 * i] = Math.round((left[i] * 26500) / peak)
+          pcm[2 * i + 1] = Math.round((right[i] * 26500) / peak)
+        }
         const a = new Uint8Array(pcm.buffer)
         let s = ''
         for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode(...a.subarray(i, i + 8192))
@@ -79,7 +95,7 @@ try {
         [0, 4, 25, 5]
       ]
       window.storyFrame = frame => {
-        time = frame / fps
+        g.sound.at = frame / fps
         if (frame < 120) {
           if (frame === 0) g.buttons.add('KeyW')
           if (frame === 60) g.style(true)
@@ -184,13 +200,13 @@ try {
       .png()
       .toFile('checks/film-preview.png')
     const sound = Buffer.from(await page.evaluate(() => window.pcm()), 'base64')
-    assert.equal(sound.length, 44100 * seconds * 2)
+    assert.equal(sound.length, 44100 * seconds * 4)
     console.log('Verified 960 frames, 25 key views and', sound.length / 2, 'sound samples')
   } else {
     await record(page, scratch + 'shots.mp4', seconds, fps, '星夜之城 · 两种画风')
     const sound = Buffer.from(await page.evaluate(() => window.pcm()), 'base64')
-    assert.equal(sound.length, 44100 * seconds * 2)
-    await writeFile(scratch + 'effects.s16', sound)
+    assert.equal(sound.length, 44100 * seconds * 4)
+    await writeFile(scratch + 'mix.s16', sound)
     const out = 'preview/双境漫游.mp4'
     execFileSync(ffmpeg.path, [
       '-v',
@@ -203,9 +219,9 @@ try {
       '-ar',
       '44100',
       '-ac',
-      '1',
+      '2',
       '-i',
-      scratch + 'effects.s16',
+      scratch + 'mix.s16',
       '-map',
       '0:v',
       '-map',
@@ -216,11 +232,13 @@ try {
       'aac',
       '-b:a',
       '160k',
+      '-metadata',
+      'comment=音乐由海绵音乐 AI 生成，音效由星夜之城实时合成',
       '-movflags',
       '+faststart',
       out
     ])
-    console.log('Movie with in-game effects', (await stat(out)).size)
+    console.log('Movie with music and in-game effects', (await stat(out)).size)
   }
   assert.deepEqual(errors, [])
 } finally {

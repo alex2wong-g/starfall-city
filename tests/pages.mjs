@@ -55,6 +55,7 @@ try {
   }
   assert.equal(report.resources.filter(f => f.url.endsWith('.webp')).length, 4)
   assert.equal(report.resources.filter(f => f.url.endsWith('.js')).length, 1)
+  assert.equal(report.resources.filter(f => f.url.endsWith('.mp3')).length, 0)
   const snap = async name => {
     const stats = await sharp(
       await page.screenshot({ path: prefix + '-' + name + '.png', timeout: 60000 })
@@ -62,6 +63,23 @@ try {
     for (const channel of stats.channels.slice(0, 3)) assert(channel.stdev > 25)
   }
   await snap('oil')
+  await page.click('#music')
+  await page.locator('.dialog-music.has-music').waitFor({ timeout: 60000 })
+  await page.waitForFunction(() => Number(document.getElementById('mix-seek').value) > 0.5)
+  assert.equal(await page.locator('[data-song]').count(), 8)
+  const songs = await page.evaluate(() =>
+    performance
+      .getEntriesByType('resource')
+      .filter(x => x.name.endsWith('.mp3'))
+      .map(x => ({ url: x.name, status: x.responseStatus, bytes: x.decodedBodySize }))
+  )
+  assert.equal(songs.length, 1)
+  assert.equal(songs[0].status, 200)
+  assert(songs[0].url.startsWith(url.href + 'assets/bridge-') && songs[0].bytes > 1000000)
+  report.firstSong = songs[0]
+  await page.screenshot({ path: prefix + '-music.png' })
+  await page.keyboard.press('Escape')
+  console.log('✓ Music waits for input, then plays exactly one local recording', songs[0])
   await page.keyboard.press('f')
   await page.locator('#hud.flying').waitFor()
   await page.click('#voxel')

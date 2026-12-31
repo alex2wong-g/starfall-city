@@ -97,7 +97,7 @@ export function instructions() {
     ['H', '显示或隐藏界面'],
     ['P', '保存无界面截图'],
     ['T', '开始或结束巡游'],
-    ['V', '打开或关闭音效'],
+    ['N / V', '原声与音量 / 静音'],
     ['B', '切换油画和方块世界'],
     ['1–5', '选择方块材质'],
     ['右键 / Z', '在方块模式下搭建'],
@@ -107,7 +107,7 @@ export function instructions() {
     <div class="instructions">${groups.map(([key, action]) => `<div>${keycap(key)}<span>${action}</span></div>`).join('')}</div>
     <p class="touch-help">左手拖动摇杆移动，右手拖动画面转向。点按星晶、陶罐与桥栏可以击碎它们。靠近图腾后点按手掌，或直接触摸雕像。点右上角的方块图标切换画风。选好材料后点「搭建」，轻触石面即可放置，点「完成」后可拆除。</p>
     <p class="hint">击碎星晶、陶罐、桥栏和遗迹石块可以收集星屑。图腾、神殿主体和道路会保留。复原物件时会归还相应星屑。方块模式最多可搭建 512 块，两种画风共享你的作品。</p>
-    <p class="credit">灵感来自梵高《星月夜》与阿兹特克艺术。城池与守护者为幻想创作。</p>
+    <p class="credit">灵感来自梵高《星月夜》与阿兹特克艺术。点右上角的音符，听八首随景变换的海绵音乐 AI 配乐。</p>
     <div class="full-actions">
       <button data-command="home">${icon('home', 17)} 回到起点</button>
       <button data-command="capture">${icon('camera', 17)} 保存画面</button>

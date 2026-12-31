@@ -202,7 +202,7 @@ export function stellarWinds({ scene, camera, clock, blocky, game, fx }) {
         if (!inside[j] && d < 3.2 && game.player.flying && !game.touring) {
           inside[j] = true
           q = 1
-          game.sound.gate()
+          game.sound.vortex(j)
           fx.debris.burst(center[j], 0xffdb62, 58, 2.05, true)
           game.ui.notify(j === 0 ? '西星涡 · 星光随你回旋' : '东星涡 · 金色的涟漪飘向远山', 2.32)
         }

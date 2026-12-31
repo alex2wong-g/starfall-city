@@ -18,7 +18,7 @@ export class Play {
     this.woken = new Set()
     this.history = []
     this.unlocked = new Set()
-    this.sound = new SoundFX()
+    this.sound = new SoundFX(this)
     this.buttons = new Set()
     this.stick = { x: 0, y: 0 }
     this.pointer = { ...center }
@@ -133,7 +133,7 @@ export class Play {
     }
     this.history.push(batch)
     this.vibration = 0.102
-    this.sound.shatter(b)
+    this.sound.shatter(b, this.sound.pan(point))
     this.ui.gain(
       batch.reduce((n, b) => n + b.reward, 0),
       point
@@ -172,7 +172,7 @@ export class Play {
       this.app.fx.debris.burst(vec(b.x, b.y, b.z), b.color, 13, 0.6)
     }
     this.ui.notify(batch[0].name + '已复原  ·  星屑 −' + batch.reduce((sum, b) => sum + b.reward, 0))
-    this.sound.ping(726, 1.57, 0.28, 0.12)
+    this.sound.rebuild()
     this.save()
   }
   reset() {
@@ -194,12 +194,12 @@ export class Play {
         this.app.hummingbird.recall()
         this.ui.notify('机关蜂鸟正飞回青玉栖台', 3.1)
       } else this.ui.notify(altar.info, 4)
-      this.sound.ping(377, 1.49, 0.78, 0.114)
+      this.sound.call(altar.id, this.sound.pan(altar.center))
       this.app.fx.debris.burst(altar.center, altar.color, 31, 1.24, true)
       return
     }
     this.setGuardian(altar, true)
-    this.sound.ignite()
+    this.sound.ignite(altar.id, this.sound.pan(altar.center), this.count === 5)
     this.app.fx.debris.burst(altar.center, altar.color, 113, 1.67, true)
     if (altar.twin)
       this.app.fx.debris.burst(vec(altar.twin.x, altar.center.y, altar.twin.z), altar.color, 80, 1.4, true)
@@ -263,7 +263,7 @@ export class Play {
     try {
       localStorage.setItem('night.style', on ? 'blocks' : 'oil')
     } catch {}
-    this.sound.ping(on ? 542 : 426, 1.5, 0.22, 0.064)
+    this.sound.style(on)
     if (!this.touring) this.ui.notify(on ? '方块世界' : '油画世界', 1.45)
   }
   fly() {
@@ -383,12 +383,19 @@ export class Play {
     window.addEventListener('keydown', e => {
       if (e.metaKey || e.altKey || e.isComposing) return
       if (e.ctrlKey && e.code !== 'ControlLeft' && e.code !== 'ControlRight' && e.code !== 'Space') return
-      this.sound.unlock()
+      if (e.code !== 'KeyV') this.sound.unlock()
+      if (e.code === 'KeyV' || e.code === 'KeyN') {
+        if (!e.repeat) {
+          if (e.code === 'KeyV') ui.volume()
+          else ui.panel('music')
+        }
+        return
+      }
       if (e.code === 'KeyT' && !e.repeat && !this.overlay) {
         this.tour(!this.touring)
         return
       }
-      if (this.touring && !['KeyH', 'KeyV', 'KeyP', 'KeyB'].includes(e.code)) this.tour(false)
+      if (this.touring && !this.overlay && !['KeyH', 'KeyP', 'KeyB'].includes(e.code)) this.tour(false)
       if (e.code === 'Escape') {
         if (this.overlay) ui.close()
         else if (this.hide) ui.hide(false)
@@ -416,7 +423,6 @@ export class Play {
       if (e.code === 'KeyL') this.toggleLock()
       if (e.code === 'KeyH') ui.hide(!this.hide)
       if (e.code === 'KeyP') ui.capture()
-      if (e.code === 'KeyV') ui.volume()
       if (e.code === 'KeyB') this.style()
       if (e.code === 'KeyZ') this.blocks.place(this.pointer)
       if (/^Digit[1-5]$/.test(e.code)) this.blocks.choose(Number(e.code.slice(-1)) - 1)
@@ -427,7 +433,10 @@ export class Play {
     })
     window.addEventListener('keyup', e => pressed.delete(e.code))
     window.addEventListener('blur', () => this.clearMotion())
-    document.addEventListener('visibilitychange', () => this.clearMotion())
+    document.addEventListener('visibilitychange', () => {
+      this.clearMotion()
+      this.sound.visibility()
+    })
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === canvas
       this.clearMotion()
@@ -435,7 +444,11 @@ export class Play {
       if (this.locked) ui.notify('已自由环视，按 Esc 释放鼠标', 2)
     })
     document.addEventListener('pointerlockerror', () => ui.notify('可直接拖动画面环顾四周'))
-    document.addEventListener('pointerdown', () => this.sound.unlock(), { capture: true })
+    const unlock = e => {
+      if (!e.target.closest?.('#volume, #mix-master')) this.sound.unlock()
+    }
+    document.addEventListener('pointerdown', unlock, { capture: true })
+    document.addEventListener('touchend', unlock, { capture: true, passive: true })
     const coords = e => ({ x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 })
     canvas.addEventListener('pointerdown', e => {
       if (this.overlay || this.pressed) return
@@ -551,6 +564,7 @@ export class Play {
         this.save()
       }
     }
+    if (!this.overlay) this.sound.travel()
     this.blocks.preview(this.pointer)
     if (app.field.dirty) app.field.repaint()
     if (this.dirtyShadow) {

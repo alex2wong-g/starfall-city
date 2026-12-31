@@ -99,6 +99,7 @@ async function main() {
   }
   const query = new URLSearchParams(location.search)
   const debug = query.has('debug')
+  play.sound.fixed = debug && query.has('fixed')
   let startBlocks = false
   try {
     startBlocks = localStorage.getItem('night.style') === 'blocks'
