@@ -75,6 +75,12 @@ async function jump(id) {
   await page.locator('.place[data-place="' + id + '"]').click()
   await tick(0.14, 2)
 }
+// Move the pointer without rotating the staged camera.
+async function aim(x, y) {
+  await page.keyboard.down('Alt')
+  await page.mouse.move(x, y)
+  await page.keyboard.up('Alt')
+}
 async function point(x, y, z, button = 'right') {
   const [a, b] = await run(
     ([x, y, z]) => {
@@ -89,7 +95,9 @@ async function point(x, y, z, button = 'right') {
     'point ' + [x, y, z] + ' visible on canvas'
   )
   const before = await run(() => art.game.blocks.items.length)
-  await page.mouse.click(a, b, { button })
+  await aim(a, b)
+  await page.mouse.down({ button })
+  await page.mouse.up({ button })
   if (button === 'right') {
     const state = await run(
       ([x, y]) => {
@@ -123,11 +131,11 @@ async function awaken(id) {
   assert(await run(id => art.game.woken.has(id), id))
 }
 try {
-  await page.mouse.move(964, 370)
+  await aim(964, 370)
   await tick(1.7)
   const a = await shot('01-oil')
   await page.click('#voxel')
-  await page.mouse.move(964, 370)
+  await aim(964, 370)
   await tick()
   // Retain an identical in-engine frame for the comparison, after the switch notice clears.
   await run(() => {
@@ -184,7 +192,7 @@ try {
     await point(0, 4, 25)
     assert.equal(await run(() => art.game.blocks.items.length), 18)
     await pose(1.58, 0.69, 31.47, 0.22, 0.075)
-    await page.mouse.move(59, 240)
+    await aim(300, 240)
     await tick(2.9, 3)
     await shot('04-build')
     await run(() => art.game.reset())
