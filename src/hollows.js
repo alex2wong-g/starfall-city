@@ -69,7 +69,9 @@ export function landmarks({ add, branch, glow, fern, blossom, height, solids }) 
       y = height(x, z)
     if (y < -0.5) continue
     const c = [0xff3b72, 0xff8652, 0x7752ff, 0xffca38][i % 4]
+    // Leave a clear sightline from the river landing to the red lotus.
     const s = rand(0.49, 1.45)
+    if (z >= 12 && z <= 21 && Math.abs(x + 4 + (20 - z) * 0.42) < 2.65) continue
     branch(vec(x, y, z), vec(x, y + s, z), 0.07, 0x61953e, 'stem')
     blossom(x, y + s, z, s * 0.61, c)
     if (i % 4 === 1) glow(x, y + s, z, s * 2, c, 0.42)
@@ -77,7 +79,7 @@ export function landmarks({ add, branch, glow, fern, blossom, height, solids }) 
   for (const [x, z, s, c] of [
     [-4.4, 23, 4.1, 0xff337a],
     [5, 22, 3.4, 0x6645ff],
-    [-6, 18, 5.4, 0x4be7ef],
+    [-11, 15, 5.4, 0x4be7ef],
     [7, 14, 5.5, 0xff9d17]
   ])
     bell(x, height(x, z), z, s, c)
