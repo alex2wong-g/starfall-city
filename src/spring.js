@@ -446,14 +446,14 @@ export class Spring {
       )
       if (id > 0 && id < 5) this.f.activate(id - 1)
       else if (id > 4) this.interact(id)
-      else if (this.f.nearest() === 3) this.f.activate(3)
+
     }
     this.g.ui.updateStats()
   }
   start(type) {
     const g = this.g
     g.clearMotion()
-    if (g.locked) document.exitPointerLock()
+    if (type !== 12) g.releaseMouse()
     this.f.move(type)
     g.updateCamera()
     g.ui.mode()
@@ -484,6 +484,7 @@ export class Spring {
     const type = this.game.type
     this.game = null
     this.discs = []
+    this.g.freePointer(false)
     this.lamp = -1
     this.g.clearMotion()
     $('hud').classList.remove('trial', 'trial-' + type)
@@ -517,10 +518,6 @@ export class Spring {
       if (e.code === 'KeyZ') this.garden.sow()
       else if (e.code === 'KeyR') this.garden.undo()
       else this.garden.select(Number(e.code.slice(-1)) - 1)
-      return true
-    }
-    if (e.code === 'Escape') {
-      this.stop()
       return true
     }
     if (['KeyN', 'KeyV', 'KeyP'].includes(e.code)) return false

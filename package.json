@@ -10,6 +10,7 @@
     "build:pages": "node tools/build.mjs --pages",
     "test:pages": "node tests/pages.mjs",
     "test": "node --test tests/*.test.mjs",
+    "test:aim": "node tests/aim.mjs",
     "test:browser": "node tests/browser.mjs",
     "test:path": "node tests/path.mjs",
     "test:landings": "node tests/tour.mjs",

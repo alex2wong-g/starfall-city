@@ -28,6 +28,11 @@ export class Play {
     this.near = null
     this.overlay = ''
     this.locked = false
+    this.sensitivity = 100
+    try {
+      const value = Number(localStorage.getItem('starfall.sensitivity'))
+      if (value >= 25 && value <= 250) this.sensitivity = value
+    } catch {}
     this.hide = false
     this.dirtyShadow = false
     this.elapsed = 0
@@ -252,7 +257,7 @@ export class Play {
     this.hover(null)
     this.near = null
     if (start) {
-      if (this.locked) document.exitPointerLock()
+      this.releaseMouse()
       this.ui.close()
       this.tourTime = 0
       p.warp(SPAWN)
@@ -370,27 +375,41 @@ export class Play {
   }
   clearMotion() {
     this.cursor = null
+    this.freePointer(false)
     this.buttons.clear()
     this.pressed = null
     this.stick = { x: 0, y: 0 }
     this.player.velocity.set(0, 0, 0)
     this.ui?.clearStick()
   }
+  releaseMouse() {
+    if (document.pointerLockElement === this.canvas) {
+      this.releasing = true
+      document.exitPointerLock()
+    }
+  }
   toggleLock() {
-    if (this.locked) {
-      document.exitPointerLock?.()
-      return
-    }
-    if (!this.canvas.requestPointerLock) {
-      this.ui.notify('移动鼠标即可转向')
-      return
-    }
+    if (this.locked) return this.releaseMouse()
+    if (this.overlay || this.intro || this.touring || this.forest?.quest.aiming || this.requesting) return
+    this.requesting = true
     try {
-      const result = this.canvas.requestPointerLock()
-      result?.catch(() => this.ui.notify('可直接移动鼠标环顾四周'))
+      this.canvas.requestPointerLock()?.catch(() => this.lockFailed())
     } catch {
-      this.ui.notify('可直接移动鼠标环顾四周')
+      this.lockFailed()
     }
+  }
+  lockFailed() {
+    if (!this.requesting) return
+    this.requesting = false
+    this.ui.notify('浏览器未锁定鼠标，可移动鼠标或用方向键环视')
+  }
+  freePointer(on) {
+    this.canvas.classList.toggle('free-pointer', on)
+    if (!on) this.pointer = { ...center }
+  }
+  mouseLook(dx, dy) {
+    this.turn(dx, dy, (0.00275 * this.sensitivity) / 100)
+    if (!this.mount) this.updateCamera()
   }
   setup(ui) {
     this.ui = ui
@@ -418,6 +437,14 @@ export class Play {
       if (e.ctrlKey && e.code !== 'ControlLeft' && e.code !== 'ControlRight' && e.code !== 'Space') return
       if (e.code !== 'KeyV' && !(this.intro === 'title' && ['Enter', 'Space'].includes(e.code)))
         this.sound.unlock()
+      if (e.code === 'Escape' && !this.intro) {
+        e.preventDefault()
+        if (!e.repeat) {
+          if (this.overlay) ui.close()
+          else ui.panel('map')
+        }
+        return
+      }
       if (this.forest?.quest.key(e) || this.journey?.key(e)) {
         e.preventDefault()
         return
@@ -434,13 +461,6 @@ export class Play {
         return
       }
       if (this.touring && !this.overlay && !['KeyH', 'KeyP', 'KeyB'].includes(e.code)) this.tour(false)
-      if (e.code === 'Escape') {
-        if (this.overlay) ui.close()
-        else if (this.hide) ui.hide(false)
-        else if (this.blocks.active) this.blocks.toggle(false)
-        this.clearMotion()
-        return
-      }
       if (e.code === 'Space' && isControl(document.activeElement)) return
       if (e.code === 'KeyM' || e.code === 'Slash' || e.code === 'F1') {
         e.preventDefault()
@@ -476,12 +496,28 @@ export class Play {
       this.sound.visibility()
     })
     document.addEventListener('pointerlockchange', () => {
+      const wasLocked = this.locked
       this.locked = document.pointerLockElement === canvas
-      this.clearMotion()
-      this.pointer = { ...center }
-      if (this.locked) ui.notify('已自由环视，按 Esc 释放鼠标', 2)
+      this.requesting = false
+      this.cursor = null
+      this.freePointer(false)
+      if (this.locked) {
+        if (this.overlay || this.intro || this.touring || this.forest?.quest.aiming) this.releaseMouse()
+        else ui.notify('中央十字瞄准 · Esc 打开菜单', 1.8)
+      } else {
+        // Browsers can consume Escape themselves before dispatching keydown.
+        if (wasLocked && !this.releasing && !this.overlay && !this.intro) {
+          ui.panel('map')
+          ui.restoreLock = true
+        }
+        this.releasing = false
+      }
     })
-    document.addEventListener('pointerlockerror', () => ui.notify('可直接移动鼠标环顾四周'))
+    document.addEventListener('pointerlockerror', () => this.lockFailed())
+    document.addEventListener('mousemove', e => {
+      if (this.locked && !this.overlay && !this.intro && !this.touring && !this.forest?.quest.aiming)
+        this.mouseLook(e.movementX, e.movementY)
+    })
     const unlock = e => {
       if (!e.target.closest?.('#volume, #mix-master, #begin')) this.sound.unlock()
     }
@@ -489,10 +525,12 @@ export class Play {
     document.addEventListener('touchend', unlock, { capture: true, passive: true })
     const coords = e => ({ x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 })
     canvas.addEventListener('pointerdown', e => {
-      if (this.overlay || this.pressed) return
+      if (this.overlay || this.intro || this.pressed) return
+      const mouse = e.pointerType === 'mouse'
+      const direct = !mouse || (!this.locked && (e.altKey || this.forest?.quest.aiming))
       if (e.button === 2) {
         e.preventDefault()
-        this.blocks.place(this.locked ? center : coords(e))
+        if (!this.forest && !this.mount) this.blocks.place(direct ? coords(e) : center)
         return
       }
       if (e.button !== 0) return
@@ -501,9 +539,11 @@ export class Play {
         return
       }
       canvas.focus({ preventScroll: true })
-      if (this.locked) {
-        if (this.blocks.active) this.blocks.place(center)
-        else this.action()
+      if (mouse) {
+        if (!direct && !this.locked) this.toggleLock()
+        const at = direct ? coords(e) : center
+        if (this.blocks.active) this.blocks.place(at)
+        else this.action(at)
         return
       }
       this.pressed = { id: e.pointerId, x: e.clientX, y: e.clientY, dragging: false }
@@ -513,19 +553,14 @@ export class Play {
     // after selecting a destination or moving back into the window.
     canvas.addEventListener('pointermove', e => {
       if (this.overlay || this.touring || this.intro) return
-      if (this.locked) {
-        this.turn(e.movementX, e.movementY, 0.00225)
-        return
-      }
+      if (this.locked) return
       const a = this.pressed
       if (a && a.id !== e.pointerId) return
       if (e.pointerType === 'mouse') {
         const last = this.cursor
-        this.cursor = { x: e.clientX, y: e.clientY, steady: e.altKey }
-        this.pointer = coords(e)
-        if (a && Math.hypot(e.clientX - a.x, e.clientY - a.y) > 4) a.dragging = true
-        if (last && !e.altKey && !this.forest?.quest.aiming)
-          this.turn(e.clientX - last.x, e.clientY - last.y, 0.00255)
+        this.cursor = { x: e.clientX, y: e.clientY }
+        if (e.altKey || this.forest?.quest.aiming) this.pointer = coords(e)
+        else if (last) this.mouseLook(e.clientX - last.x, e.clientY - last.y)
         return
       }
       if (!a) return
@@ -539,10 +574,13 @@ export class Play {
       this.pointer = { ...center }
     })
     window.addEventListener('keydown', e => {
-      if (this.cursor && e.key === 'Alt') this.cursor.steady = true
+      if (!this.locked && !this.overlay && e.key === 'Alt') {
+        this.freePointer(true)
+        if (this.cursor) this.pointer = coords({ clientX: this.cursor.x, clientY: this.cursor.y })
+      }
     })
     window.addEventListener('keyup', e => {
-      if (this.cursor && e.key === 'Alt') this.cursor.steady = false
+      if (e.key === 'Alt') this.freePointer(false)
     })
     canvas.addEventListener('pointerup', e => {
       if (e.pointerId !== this.pressed?.id) return
@@ -576,11 +614,6 @@ export class Play {
   }
   update(dt) {
     const { player: p, buttons: keys, app } = this
-    const m = this.cursor
-    if (m && !m.steady && !this.overlay && !this.intro && !this.touring && !this.forest?.quest.aiming) {
-      const edge = (x, size) => clamp((x - size + 22) / 21, 0, 1) - clamp((22 - x) / 21, 0, 1)
-      this.turn(edge(m.x, innerWidth), edge(m.y, innerHeight) * 0.65, dt * 1.53)
-    }
     if (this.forest?.quest.aiming) {
       this.ui.tick(dt)
       return

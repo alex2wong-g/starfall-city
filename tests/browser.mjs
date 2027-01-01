@@ -43,10 +43,12 @@ async function desktop() {
     const stats = await sharp(await page.screenshot({ path: 'checks/start.png' })).stats()
     for (const c of stats.channels.slice(0, 3)) assert(c.stdev > 25)
     ok('Offline HTML draws in WebGL with five guardians, nine gates and unique breakable IDs')
+    await page.keyboard.down('Alt')
     await page.mouse.move(455, 639)
     await until(() => art.game.target?.name === '星晶')
     await shot('hover')
     await page.mouse.click(455, 639)
+    await page.keyboard.up('Alt')
     await until(() => art.game.score === 5)
     const outcome = await run(() => {
       const b = art.game.history.at(-1)[0]

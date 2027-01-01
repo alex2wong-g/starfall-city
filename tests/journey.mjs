@@ -53,6 +53,7 @@ try {
   await page.mouse.move(845, 355, { steps: 8 })
   assert(await run(() => Math.abs(art.game.journey.orbit) > 0.29))
   await key('Escape')
+  await page.click('[data-command=leave]')
   assert(await run(() => art.player.flying && !art.game.mount))
   await key('m')
   await page.click('[data-place="arch"]')

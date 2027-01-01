@@ -7,7 +7,12 @@ export async function session(width = 1440, height = 900, mobile = false, params
   mkdirSync('checks', { recursive: true })
   let binary = process.env.CHROME
   const dir = homedir() + '/Library/Caches/ms-playwright'
-  if (!binary && !existsSync(chromium.executablePath()) && existsSync(dir)) {
+  if (
+    !binary &&
+    process.env.TEST_BROWSER !== 'chrome' &&
+    !existsSync(chromium.executablePath()) &&
+    existsSync(dir)
+  ) {
     for (const name of readdirSync(dir).sort().reverse()) {
       const path = dir + '/' + name + '/chrome-headless-shell-mac-arm64/chrome-headless-shell'
       if (existsSync(path)) {
@@ -21,6 +26,7 @@ export async function session(width = 1440, height = 900, mobile = false, params
       ? await webkit.launch()
       : await chromium.launch({
           executablePath: binary,
+          channel: process.env.TEST_BROWSER === 'chrome' ? 'chrome' : undefined,
           args:
             process.platform === 'darwin'
               ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']

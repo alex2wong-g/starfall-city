@@ -23,6 +23,22 @@ function compass() {
   return `<div id="compass" aria-hidden="true"><div id="ticks">${ticks.join('')}</div>
     <svg class="needle" width="14" height="11" viewBox="0 0 14 11"><path d="M0 0 7 10 14 0 7 3Z" fill="#ffdb87"/></svg></div>`
 }
+const tabs = [
+  ['map', 'map', '地图'],
+  ['journey', 'wings', '画境与坐骑'],
+  ['music', 'music', '音乐'],
+  ['help', 'help', '操作']
+]
+function toolbar(type, g) {
+  if (type === 'reset') return ''
+  return `<nav class="menu-tabs" aria-label="系统菜单">${tabs
+    .map(
+      ([id, symbol, label]) =>
+        `<button data-tab="${id}" aria-pressed="${id === type}">${icon(symbol, 17)}${label}</button>`
+    )
+    .join('')}</nav>
+  ${g.forest?.quest.game || g.mount || g.blocks.active || g.touring ? `<div class="session-actions"><button data-command="close">继续游戏</button><button data-command="leave">${g.forest?.quest.game ? '退出挑战' : g.mount ? '离开坐骑' : g.touring ? '结束巡游' : '结束搭建'}</button></div>` : ''}`
+}
 function blocksBar() {
   return `<div id="palette" aria-label="搭建方块">
     <span class="block-hint">${icon('pointer', 18)}左键击碎</span>
@@ -69,10 +85,10 @@ function intro() {
     </button>
     <div id="controls">
       <span>${['W', 'A', 'S', 'D'].map(key).join('')}<b>移动</b></span>
-      <span>${icon('drag', 17)}<b>移动鼠标环视</b></span>
+      <span>${icon('drag', 17)}<b>鼠标环视</b></span>
       <span id="jump">${key('空格')}<b>跳跃</b></span>
       <span>${icon('pointer', 19)}<b id="click-hint">击碎</b></span>
-      <span>${key('E')}<b>互动</b></span>
+      <span>${key('E')}<b>互动</b></span><span>${key('Esc')}<b>菜单</b></span>
     </div>
     ${blocksBar()}
     <button id="mode" aria-label="切换飞行">
@@ -134,7 +150,22 @@ export class UI {
       }
       const b = e.target.closest('button')
       if (!b) return
-      const { place, command } = b.dataset
+      const { place, command, tab } = b.dataset
+      if (tab) {
+        if (tab !== game.overlay) {
+          this.panel(tab)
+          dialog.querySelector('[data-tab="' + tab + '"]').focus({ preventScroll: true })
+        }
+        return
+      }
+      if (command === 'leave') {
+        if (game.forest?.quest.game) game.forest.quest.stop()
+        else if (game.mount) game.journey.leave()
+        else if (game.touring) game.tour(false)
+        else game.blocks.toggle(false)
+        this.close()
+        return
+      }
       if (place) {
         game.teleport(place)
         return
@@ -272,11 +303,13 @@ export class UI {
       this.close()
       return
     }
-    if (g.locked) document.exitPointerLock()
+    if (!g.overlay) this.restoreLock = g.locked && document.pointerLockElement === g.canvas
+    g.releaseMouse()
     g.overlay = type
     g.clearMotion()
     g.hover(null)
     this.disposeMusic?.()
+    this.disposeMusic = null
     const name = {
       journey: '画境与坐骑',
       map: g.forest ? '秘林地图' : '星城地图',
@@ -292,7 +325,8 @@ export class UI {
             ? passages(g, true)
             : chart(g)
           : type === 'help'
-            ? instructions()
+            ? `<label class="sensitivity">鼠标灵敏度<input id="sensitivity" type="range" min="25" max="250" step="5" value="${g.sensitivity}"><output>${g.sensitivity}%</output></label>` +
+              instructions()
             : type === 'music'
               ? musicPanel(g.sound)
               : `<p class="intro">所有图腾将重新入眠，星屑与星环进度将清零，击碎的物件会回到原位。你搭建的方块、花圃、秘林剧情与挑战记录也会清除。</p>
@@ -300,7 +334,15 @@ export class UI {
     this.dialog.className = 'dialog-' + type
     this.dialog.innerHTML = `<div class="dialog-top">${seal()}<h2 id="panel-title" ${type === 'music' ? 'tabindex="-1" autofocus' : ''}>${name}</h2><span></span>
       ${type === 'music' ? '<button id="mix-master"></button>' : ''}
-      <button class="round close" data-command="close" aria-label="关闭">${icon('close', 19)}</button></div>${content}`
+      <button class="round close" data-command="close" aria-label="关闭">${icon('close', 19)}</button></div>${toolbar(type, g)}${content}`
+    if (type === 'help')
+      $('sensitivity').oninput = e => {
+        g.sensitivity = Number(e.target.value)
+        e.target.nextElementSibling.textContent = g.sensitivity + '%'
+        try {
+          localStorage.setItem('starfall.sensitivity', g.sensitivity)
+        } catch {}
+      }
     if (type === 'music') this.disposeMusic = wireMusic(this)
     if (!this.dialog.open) this.dialog.showModal()
     this.dialog.scrollTop = 0
@@ -312,6 +354,8 @@ export class UI {
     this.game.overlay = ''
     this.game.clearMotion()
     this.app.canvas.focus({ preventScroll: true })
+    if (this.restoreLock && navigator.userActivation?.isActive) this.game.toggleLock()
+    this.restoreLock = false
   }
   touring(on) {
     $('hud').classList.toggle('touring', on)

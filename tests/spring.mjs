@@ -87,6 +87,7 @@ try {
   await go(11)
   await key('e')
   await key('Escape')
+  await page.click('[data-command=leave]')
   assert(!(await run(() => art.forest.quest.game)))
   await key('e')
   await shot('saucers', 1260)

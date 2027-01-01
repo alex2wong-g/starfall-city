@@ -95,9 +95,9 @@ async function point(x, y, z, button = 'right') {
     'point ' + [x, y, z] + ' visible on canvas'
   )
   const before = await run(() => art.game.blocks.items.length)
-  await aim(a, b)
-  await page.mouse.down({ button })
-  await page.mouse.up({ button })
+  await page.keyboard.down('Alt')
+  await page.mouse.click(a, b, { button })
+  await page.keyboard.up('Alt')
   if (button === 'right') {
     const state = await run(
       ([x, y]) => {

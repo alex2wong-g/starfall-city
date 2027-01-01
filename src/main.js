@@ -104,7 +104,7 @@ async function main() {
     last = time
     if (!document.hidden && (!play.overlay || app.lakeDirty || app.picture)) {
       quality.measure(elapsed)
-      paintFrame(Math.min(0.08, elapsed))
+      paintFrame(play.overlay ? 0 : Math.min(0.08, elapsed))
     }
     requestAnimationFrame(frame)
   }

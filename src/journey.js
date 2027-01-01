@@ -31,7 +31,7 @@ export function passages(game, locations = false) {
  <button data-trip="city" class="lake-card" style="background-image:linear-gradient(0deg,#02101df7,#04143230),url('${lakeArt}')"><small>梵高 · 星月夜</small><b>星夜之城</b><span>${game.forest ? '回到长桥' : '当前画境 · 回到长桥'} ${icon('arrow', 15)}</span></button>
  <button data-trip="grove" class="grove-card" style="background-image:linear-gradient(0deg,#02101df7,#04143230),url('${groveArt}')"><small>卢梭 · 梦</small><b>月影秘林</b><span>${game.forest ? '当前画境 · 回到溪谷' : '穿过画门'} ${icon('arrow', 15)}</span></button>
  </div>
- <p class="journey-text">选一位同行的守护者。移动鼠标或在触屏上滑动环视，按住 W 加速，S 放慢，Esc 离开。</p>
+ <p class="journey-text">移动鼠标或滑动屏幕环视。W 加速，S 减速，F 离开坐骑，Esc 打开菜单。</p>
  <div class="ride-links"><button data-trip="dragon">${icon('wings')}骑乘羽蛇龙 <small>G</small></button><button data-trip="bird">${icon('wings')}乘坐机关蜂鸟 <small>K</small></button></div>
  <button data-trip="opening" class="return-city">${icon('play', 15)}重看序章 · 群星初醒</button>`
 }
@@ -100,7 +100,7 @@ export class Journey {
     g.intro = 'title'
     this.age = 0
     g.clearMotion()
-    if (g.locked) document.exitPointerLock()
+    g.releaseMouse()
     $('prologue').hidden = false
     $('prologue').className = ''
     $('hud').classList.add('watching')
@@ -185,7 +185,7 @@ export class Journey {
     g.clearMotion()
     g.hover(null)
     g.near = null
-    if (g.locked) document.exitPointerLock()
+    g.forest?.quest.stop()
     g.mount = type
     this.age = this.orbit = this.tilt = 0
     this.fast = false
@@ -267,7 +267,7 @@ export class Journey {
       return true
     }
     if (g.mount) {
-      if (k === 'Escape' || k === 'KeyF') {
+      if (k === 'KeyF') {
         this.leave()
         return true
       }

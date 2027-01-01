@@ -18,9 +18,11 @@ try {
     const p = art.hummingbird.state.position.clone().project(art.camera)
     return [((p.x + 1) * innerWidth) / 2, ((1 - p.y) * innerHeight) / 2]
   })
+  await page.keyboard.down('Alt')
   await page.mouse.move(...target)
   await until(() => art.game.target?.altar?.id === 'bird')
   await page.mouse.click(...target)
+  await page.keyboard.up('Alt')
   await until(() => art.hummingbird.state.lift > 0.97)
   assert(await run(() => art.game.woken.has('bird') && art.game.score === 12))
   await shot('liftoff')
