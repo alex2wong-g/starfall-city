@@ -102,6 +102,8 @@ try {
   console.log('✓ WebGL 2, image files, flight, style change, sky travel and saved style at the public entry')
   if (!live) {
     // Test recovery on a separate page so the intentional failures do not mask errors in play.
+    // Release the first WebGL context before running recovery on the CI software renderer.
+    await page.close()
     const retry = await browser.newPage({ viewport: { width: 640, height: 400 } })
     for (const glob of ['**/assets/main-*.js', '**/assets/sky-*.webp']) {
       await retry.route(glob, route => route.abort())
@@ -109,7 +111,7 @@ try {
       await retry.locator('body[data-ready=network] #retry').waitFor()
       await retry.unroute(glob)
       await retry.click('#retry')
-      await retry.locator('body[data-ready=true] #begin').waitFor({ timeout: 60000 })
+      await retry.locator('body[data-ready=true] #begin').waitFor({ timeout: 120000 })
       console.log('✓ Recovery after interrupted request', glob)
     }
     await retry.close()
